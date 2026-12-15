@@ -1,20 +1,20 @@
 # ==============================================================================
-# Fig6d_PFAM_modules_baselineP_v115.R —— 主脚本的 v9 版（2026-11-16，README 三十五）：
-#   新增按角色字号（TICK_PT/TITLE_PT/LEG_PT/NS_MM/CNT_MM，可用 FIG6D_* 覆盖），
-#   ELEM 只管图形元素；运行：FIG6D_WIDE=1 FIG6D_BASE=16 FIG6D_ELEM=1.6 FIG6D_TAG=_v9
-#   Rscript scripts/Fig6d_PFAM_modules_baselineP_v9.R。输出 _v9 新文件，不覆盖 v8。
+# Fig6d_PFAM_modules_baselineP.R -- v9 of the main script (2026-11-16, README item 35):
+#   Adds role-specific font sizes (TICK_PT/TITLE_PT/LEG_PT/NS_MM/CNT_MM; override with FIG6D_*),
+#   ELEM controls graphical elements only; run: FIG6D_WIDE=1 FIG6D_BASE=16 FIG6D_ELEM=1.6 FIG6D_TAG=_v9
+#   Rscript scripts/Fig6d_PFAM_modules_baselineP.R; writes _v9 without overwriting v8.
 # ==============================================================================
 # ==============================================================================
 # Fig6d_PFAM_modules_baselineP.R
-# PFAM 两个模块（Metabolic enzymes、Mobile genetic elements）的术后轨迹，
-# 在 Pre 位置标注基线两组 Mann-Whitney P。
+# Post-FMT trajectories for two Pfam modules (Translation and Colonization / adhesion),
+# with the baseline two-group Mann-Whitney P annotated at Pre.
 #
-# 绘图参数与 module_trajectory_20261111/module_trajectory_box.R 的 CLEAN 版一致：
-#   配色 Low #E69F00 / High #0072B2、Pre 与术后断线、箱体=患者级均值、点=单个患者、
-#   底部 Low/High 人数、y 轴在跨度过大时转 log10。
-# 新增：Pre 位置一行「Pre: P = 0.xxx」。
+# Plotting parameters follow the CLEAN version of module_trajectory_20261111/module_trajectory_box.R:
+#   Low #E69F00 / High #0072B2, a break between Pre and post-FMT, boxes = patient means, points = patients,
+#   Low/High sample counts at the bottom, and a log10 y-axis when the range is large.
+# Adds a single line at Pre: "Pre: P = 0.xxx".
 #
-# 输出（新文件名，不覆盖 Fig6d_dynamics 等既有文件）：
+# Output (new filenames; does not overwrite Fig6d_dynamics or other existing files):
 #   figs_real/Fig6_assembled/Fig6d_PFAM_modules_baselineP.png / .pdf
 #   figs_real/Fig6_assembled/Fig6d_PFAM_modules_baselineP_stats.csv
 # ==============================================================================
@@ -23,16 +23,16 @@ suppressMessages({
   library(scales); library(patchwork)
 })
 
-# 运行参数：WIDE 控制横竖版，BASE_SIZE 控制字号，TAG 追加文件名后缀
+# Runtime parameters: WIDE selects landscape/portrait, BASE_SIZE controls fonts, TAG appends to filenames
 WIDE <- Sys.getenv("FIG6D_WIDE", "0") == "1"
 BASE_SIZE <- as.numeric(Sys.getenv("FIG6D_BASE", "11"))
 TAG <- Sys.getenv("FIG6D_TAG", "")
 ELEM <- as.numeric(Sys.getenv("FIG6D_ELEM", "1"))
-# v116：WIDE 模式下左右两子图之间插入空白，SPACER 为空白占单侧面板宽度的比例
+# v116: in WIDE mode, insert a gap between the two subplots; SPACER is the gap as a fraction of one panel width
 SPACER <- as.numeric(Sys.getenv("FIG6D_SPACER", "0.10"))
-# v9 新增：按角色的文字大小（theme 用 pt，annotate/geom_text 用 mm），
-# 与 ELEM 解耦——ELEM 只管箱体线宽/散点/中位数线等图形元素。
-# 取值按组图统一字号层级标定（渲染 8.6/9.5/9.0/8.6/8.0pt，README 三十五）。
+# v9: role-specific text sizes (theme uses pt, annotate/geom_text use mm),
+# decoupled from ELEM, which controls boxes, points and median lines only.
+# Values follow the figure font hierarchy (rendered at 8.6/9.5/9.0/8.6/8.0pt, README item 35).
 TICK_PT  <- as.numeric(Sys.getenv("FIG6D_TICK_PT",  "13.60"))
 TITLE_PT <- as.numeric(Sys.getenv("FIG6D_TITLE_PT", "15.00"))
 LEG_PT   <- as.numeric(Sys.getenv("FIG6D_LEG_PT",   "13.60"))
@@ -72,14 +72,14 @@ meta$bin <- mapply(bin_of, meta$TP_harmonized, meta$days)
 d0 <- meta[, c("RunID", "ProjectID", "Patient_ID", "donor_id", "Donor_or_Recipient", "bin")]
 d0 <- d0[d0$Donor_or_Recipient == "Recipient" & !is.na(d0$bin) &
          !is.na(d0$donor_id) & d0$donor_id != "", ]
-# 与 B/C 一致：三队列供体合并后按全局中位数二分为 Low / High
+# As in B/C: pool donors from the three cohorts and split at the global median into Low / High
 used_all <- unique(d0$donor_id)
 s_all <- dl[dl$Patient_ID %in% used_all, ]
 s_all <- s_all[!duplicated(s_all$Patient_ID), ]
 gmed_all <- median(s_all$PP_share)
 g_all <- setNames(ifelse(s_all$PP_share > gmed_all, "High", "Low"), s_all$Patient_ID)
 d0$grp <- g_all[d0$donor_id]
-cat(sprintf("全局分组：供体中位 PP_share=%.6f  Low=%d  High=%d\n",
+cat(sprintf("Global donor split: median PP_share=%.6f  Low=%d  High=%d\n",
             gmed_all, sum(g_all == "Low"), sum(g_all == "High")))
 d0 <- d0[!is.na(d0$grp), ]
 
@@ -118,10 +118,10 @@ make_panel <- function(MODULE, show_y = TRUE) {
     across(c(q1_L, q3_L, wl_L, wh_L), ~ if_else(n_Low >= 3, ., NA_real_)),
     across(c(q1_H, q3_H, wl_H, wh_H), ~ if_else(n_High >= 3, ., NA_real_)))
   p_pre <- per_bin$p[per_bin$bin == "Pre"]
-  # 与 B/C 一致：合并 Post 期 5 个窗（1M/2M/3M/6M/>6M）的所有样本点
+  # As in B/C: pool all samples from the five post-FMT windows (1M/2M/3M/6M/>6M)
   post_all <- cell %>% dplyr::filter(bin != "Pre")
   p_post <- suppressWarnings(wilcox.test(share ~ grp, data = post_all))$p.value
-  cat(sprintf("[%s] 点数 Low=%d High=%d  wilcoxP=%.4f\n", MODULE,
+  cat(sprintf("[%s] points Low=%d High=%d  wilcoxP=%.4f\n", MODULE,
               sum(post_all$grp == "Low"), sum(post_all$grp == "High"), p_post))
 
   lab_bin <- per_bin %>%
@@ -132,7 +132,7 @@ make_panel <- function(MODULE, show_y = TRUE) {
 
   use_log <- (min(cell_post$share, na.rm = TRUE) > 0) &&
     (max(cell_post$share, na.rm = TRUE) / max(min(cell_post$share, na.rm = TRUE), 1e-9) > 20)
-  # Pre 两组比较的括号
+  # Bracket for the two-group comparison at Pre
   y_pre_max <- max(cell$share[cell$bin == "Pre"], na.rm = TRUE)
   h_bar <- diff(range(cell$share, na.rm = TRUE)) * 0.12
   y_bar <- y_pre_max + h_bar * 1.5
@@ -188,7 +188,7 @@ make_panel <- function(MODULE, show_y = TRUE) {
 
   if (use_log) p <- p + scale_y_log10(labels = label_number(accuracy = 0.001), expand = expansion(mult = c(0.10, 0.05))) else p <- p + scale_y_continuous(expand = expansion(mult = c(0.10, 0.05)))
 
-  # 从已构建的图层里取 Pre 两根箱体的实际中心 x，保证括号两臂与箱体中线对齐
+  # Use the actual Pre box centres from the built plot so the bracket arms align with the box midlines
   gb <- ggplot_build(p)
   bl <- NULL
   for (i in seq_along(gb$data)) {
@@ -214,7 +214,7 @@ r1 <- make_panel(MODULES[1], show_y = TRUE)
 r2 <- make_panel(MODULES[2], show_y = TRUE)
 cat(sprintf("Post P: %s = %.3f | %s = %.3f\n", MODULES[1], r1$post, MODULES[2], r2$post))
 
-# WIDE=1 时两个模块左右并排，输出到 _wide 后缀，供拼图填满横向版面
+# With WIDE=1 the two modules are placed side by side and saved with a _wide suffix for the A4 assembly
 fig <- (if (WIDE) (r1$p | plot_spacer() | r2$p) else (r1$p / r2$p))
 fig <- fig +
   plot_layout(guides = "collect", widths = if (WIDE) c(1, SPACER, 1) else NULL) &
@@ -230,7 +230,7 @@ ggsave(paste0(stub, ".pdf"), fig, width = w, height = h)
 st <- bind_rows(r1$tab, r2$tab)
 write.csv(st, paste0(stub, "_stats.csv"), row.names = FALSE)
 
-cat("Pre 基线 P：\n")
+cat("Pre baseline P:\n")
 cat(sprintf("  %-26s %.4f\n", MODULES[1], r1$pre))
 cat(sprintf("  %-26s %.4f\n", MODULES[2], r2$pre))
-cat("\n已输出:", stub, ".{png,pdf} + _stats.csv\n")
+cat("\nOutput:", stub, ".{png,pdf} + _stats.csv\n")

@@ -16,5 +16,5 @@ fixed convention of the 2026-11 code, not a configurable option.
 | A8 | Module trajectories: two-sided Wilcoxon rank-sum per bin; pooled post-FMT Wilcoxon per module; **no multiplicity adjustment in the panel** | v116 |
 | A9 | Two recipients (`FMT-101-022`, `FMT-102-013`) are excluded from panel B; recipient `L03` is coded NR per Supplementary Table 1 even without a RECIST grade | v49 line 45; v51 lines 33-34 |
 | A10 | Panel A carries fixed trial metadata (accessions, registrations, drug labels) inside the script | v39 lines 21-33 |
-| A11 | Panel D y-axis titles read `(KO)` (`v126` label step) while the plotted matrix is `PFAM_module_matrix.tsv` | make_Fig6d_v126_labels.py |
+| A11 | Panel D y-axis titles read `(KO)` (`v126` label step) while the plotted matrix is `PFAM_module_matrix.tsv` | make_Fig6d_labels.py |
 | A12 | Duplicated `RunID` rows in metadata (8 in the real file, dual-donor records) are allowed | FMT_01_validate.R |

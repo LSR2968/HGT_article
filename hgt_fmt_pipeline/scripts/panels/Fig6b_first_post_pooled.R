@@ -1,15 +1,15 @@
 # ==============================================================================
-# Fig6b_first_post_pooled_v49.R —— v3 的排版修复版（2026-11-16，README 三十五）
-# 2026-11-10 新增：Fig6c 的三队列合并版（Davar + Suzhou + LUMINate 单面板）
-# 与 Fig6c_first_post.R 同源、同口径，只保留最后一个组合，便于正文单栏排版。
-# 修复：1) 刻度/注释/标题字号统一提升；2) 设备换回 pdf()，与 A/C/D 同款 Type1 Helvetica
-#       （ASCII "-" 自动渲染为 minus 长划，词距 0.278em，字形一致）；
-#       3) 箭头改 arrows() 矢量绘制，两侧留空隙；4) (n = 40)/p = 0.005 加空格风格。
-# 不覆盖原图：输出为 Fig6b_first_post_pooled_v49.{png,pdf} 与 _stats.csv。
+# Fig6b_first_post_pooled.R -- layout fix based on v3 (2026-11-16, README item 35)
+# 2026-11-10: pooled three-cohort version (Davar + Suzhou + LUMINate in one panel)
+# Same source and conventions as Fig6c_first_post.R; keeps the final combination for single-column layout.
+# Fixes: 1) unified and enlarged tick/annotation/title fonts; 2) restored pdf() with Type1 Helvetica as in A/C/D
+#       (ASCII "-" renders as a minus glyph; consistent spacing and glyph shape);
+#       3) arrows drawn with arrows(); 4) consistent spacing in (n = 40) / p = 0.005.
+# Does not overwrite the original: writes Fig6b_first_post_pooled_v49.{png,pdf} and _stats.csv.
 # ------------------------------------------------------------------------------
-# 口径与 FMT_13e_subset_final_figs.R 完全一致：
-#   受者需同时有 Pre 与首次术后 P-P 值；供体按队列内中位数分 High/Low；
-#   Pre→Post 用配对 Wilcoxon（Low 检验下降，High 检验上升）。
+# Conventions are identical to FMT_13e_subset_final_figs.R:
+#   recipients need both Pre and first post-FMT P-P values; donors split by within-cohort median into High/Low;
+#   Pre->Post uses paired Wilcoxon (Low: decrease; High: increase).
 # ==============================================================================
 rm(list = ls())
 ROOT <- Sys.getenv("FMT_PROJECT_ROOT", ".")
@@ -26,7 +26,7 @@ COHORT_LABEL <- c(PRJNA672867="Davar", PRJCA044560="Suzhou", PRJNA1289847="LUMIN
 COL <- c(Lpre="#0072B2", Lpost="#0072B2", Ldon="#9E9E9E",
          Hpre="#E69F00", Hpost="#E69F00", Hdon="#9E9E9E")
 
-## ---------------- 数据 ----------------
+## ---------------- Data ----------------
 meta <- if (grepl("\\.xlsx$", FIG_IN)) as.data.frame(read_excel(FIG_IN)) else read.csv(FIG_IN, check.names = FALSE)
 meta$RunID <- as.character(meta$RunID); meta$TP <- as.character(meta$TP_harmonized)
 meta$PP_share <- suppressWarnings(as.numeric(meta$PP_share))
@@ -65,8 +65,8 @@ YG <- max(c(pat$PP_pre, pat$PP_first, don_lvl$PP_share), na.rm=TRUE)
 YLIM <- c(f(1e-4)-0.06, f(YG)*1.07 + 0.72)
 fmt <- function(p) if (is.na(p)) "NA" else if (p<0.001) "<0.001" else sprintf("%.3f", p)
 
-## ---------------- 单面板绘图 ----------------
-CEXM <- 1.10   # 全局字号放大系数
+## ---------------- Single-panel drawing ----------------
+CEXM <- 1.10   # global font scaling factor
 
 draw_pooled <- function() {
   s <- pat
@@ -83,8 +83,8 @@ draw_pooled <- function() {
   colv <- unname(COL)
 
   plot(NA, xlim=c(0.68,3.92), ylim=YLIM, xaxt="n", yaxt="n", xlab="", ylab="Prot-Prot HGT frequency", bty="l", cex.lab=CEXM*0.88)
-  ## y 轴手绘：R 的 axis() 在大字号+矮绘图区时会丢弃相邻过近的标签（1e-4 曾因此消失），
-  ## 改为显式画刻度线与标签，版式与 las=1 一致（刻度线朝外，标签右对齐、垂直居中）
+  ## Manual y-axis: axis() drops crowded labels with large fonts and short panels (1e-4 disappeared),
+  ## so ticks and labels are drawn explicitly, matching las=1 (outward ticks, right-aligned labels).
   ytk <- data.frame(at = f_at, lab = f_lab)
   ytk <- ytk[ytk$at >= par("usr")[3] & ytk$at <= par("usr")[4], ]
   upix <- (par("usr")[2] - par("usr")[1]) / par("pin")[1]
@@ -97,12 +97,12 @@ draw_pooled <- function() {
   }
   axis(1, at=pos, labels=rep(c("Pre","Post","Donor"),2), cex.axis=CEXM*0.81, mgp=c(2,1.0,0))
   abline(v=2.325, col="grey88", lty=3)
-## Pre 基线组间比较（Low Pre vs High Pre，Wilcoxon 双侧 P = 0.98 -> ns）
+## Baseline comparison (Low Pre vs High Pre, two-sided Wilcoxon P = 0.98 -> ns)
 segments(1, 0.05, 2.75, 0.05, col = "grey25", lwd = 1.10)
 segments(1, 0.05, 1, -0.02, col = "grey25", lwd = 1.10)
 segments(2.75, 0.05, 2.75, -0.02, col = "grey25", lwd = 1.10)
 text(1.875, 0.21, sprintf("P = %s", fmt(pbase)), cex = CEXM*0.80, col = "grey25")
-## 组内 Pre->Post 比较线（对应底部文字）
+## Within-group Pre->Post comparison lines (matching the bottom text)
 segments(1, 0.23, 1.45, 0.23, col = "grey25", lwd = 1.10)
 segments(1, 0.23, 1, 0.15, col = "grey25", lwd = 1.10)
 segments(1.45, 0.23, 1.45, 0.15, col = "grey25", lwd = 1.10)
@@ -115,7 +115,7 @@ text(2.975, 0.39, sprintf("P = %s", fmt(p2)), cex = CEXM*0.80, col = "grey25")
   set.seed(7)
   for (i in 1:6) {
     v <- vals[[i]]
-    v <- v[!is.na(v) & v > 0]   # log10 需要正值（0 值供体不可显示）
+    v <- v[!is.na(v) & v > 0]   # log10 requires positive values (zero-value donors cannot be shown)
     if (length(v) >= 2) bxp(boxplot(f(v), plot=FALSE), at=pos[i], add=TRUE,
                             boxfill=adjustcolor(colv[i],0.55), boxcol="transparent", whiskcol=colv[i], staplecol=colv[i], whisklty=1, staplelty=1, medcol="black", boxwex=0.42,
                             staplewex=0.28, medlwd=1.2, outpch=NA, axes=FALSE)
@@ -141,8 +141,8 @@ text(2.975, 0.39, sprintf("P = %s", fmt(p2)), cex = CEXM*0.80, col = "grey25")
 ")
   cat("P2_DEBUG:", sprintf("%.4f", p2), " n_hi:", nrow(hi), "
 ")
-  ## 注释两行：组名 + "Pre → Post p = ..."。箭头用 arrows() 矢量绘制（base-14 Helvetica
-  ## 无箭头字形），两侧各留一个空格宽；字号 0.52 -> 0.755（渲染 5.5pt -> 8.0pt）
+  ## Two-line annotation: group name + "Pre -> Post p = ...". Arrows use arrows() (base-14 Helvetica
+  ## has no arrow glyph); one space is left on each side; font 0.52 -> 0.755 (5.5pt -> 8.0pt).
   upi <- (par("usr")[4] - par("usr")[3]) / par("pin")[2]
   y1 <- par("usr")[3] - 3.15 * par("cin")[2] * upi
   y2 <- par("usr")[3] - 4.45 * par("cin")[2] * upi
@@ -159,15 +159,15 @@ text(2.975, 0.39, sprintf("P = %s", fmt(p2)), cex = CEXM*0.80, col = "grey25")
 
 out <- file.path(OUT_DIR, "Fig6b_first_post_pooled_v49")
 png(paste0(out, ".png"), width=5.60, height=5.10, units="in", res=600)
-par(mar=c(5.8,5.2,2.8,0.8), mgp=c(3.0,0.7,0))  # v4: 刻度放大后 ylab 外移避让
+par(mar=c(5.8,5.2,2.8,0.8), mgp=c(3.0,0.7,0))  # v4: move ylab outward after enlarging ticks
 res <- draw_pooled(); dev.off()
 
-pdf(paste0(out,".pdf"), width=5.60, height=5.10)  # v4：与 A/C/D 同款 Type1 Helvetica（"-" 自动渲染为 minus 长划）
-par(mar=c(5.8,5.2,2.8,0.8), mgp=c(3.0,0.7,0))  # v4: 刻度放大后 ylab 外移避让
+pdf(paste0(out,".pdf"), width=5.60, height=5.10)  # v4: same Type1 Helvetica as A/C/D ("-" renders as a minus glyph)
+par(mar=c(5.8,5.2,2.8,0.8), mgp=c(3.0,0.7,0))  # v4: move ylab outward after enlarging ticks
 draw_pooled(); dev.off()
-cat("已输出:", paste0(out, ".{png,pdf}"), "\n")
+cat("Output:", paste0(out, ".{png,pdf}"), "\n")
 
-## ---------------- 统计表 ----------------
+## ---------------- Statistics table ----------------
 sm <- function(x) if (length(x)) median(x) else NA_real_
 st <- data.frame(
   group      = c("Low","High"),
@@ -187,6 +187,6 @@ comp <- as.data.frame(table(pat$donor_group, COHORT_LABEL[pat$ProjectID]))
 names(comp) <- c("group","cohort","n")
 write.csv(comp, file.path(OUT_DIR, "Fig6b_first_post_pooled_v49_composition.csv"), row.names=FALSE)
 
-cat(sprintf("合并 n = %d（Low %d / High %d）; p_Low=%.3g, p_High=%.3g\n",
+cat(sprintf("Combined n = %d (Low %d / High %d); p_Low=%.3g, p_High=%.3g\n",
             nrow(pat), nrow(res$lo), nrow(res$hi), res$p1, res$p2))
 print(st)

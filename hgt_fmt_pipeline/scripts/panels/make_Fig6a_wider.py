@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""A 图：把右半区整体右移，拉开左右两列间距，同时把分隔线右移一半。
-左列（队列与时间线）坐标不动，画布尺寸与纵向坐标完全不变。"""
+"""Widen panel A: shift the right half right to increase the column gap, and move the
+separator halfway. The left column (cohort and timeline), canvas size and y coordinates
+are unchanged.
+"""
 import os, fitz
 
 ROOT = os.environ.get("FMT_PROJECT_ROOT") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -10,11 +12,11 @@ os.makedirs(BASE, exist_ok=True)
 SRC = os.path.join(BASE, "Fig6a_cohort_overview_v39.pdf")
 OUT = os.path.join(BASE, "Fig6a_cohort_overview_v40.pdf")
 
-DIV = 266.04      # 原分隔线
-A_END = 264.0     # 左列内容（>12 刻度在 262.2）之后
-C_START = 268.0   # 右列内容（首个元素 270.2）之前
-SHIFT_DIV = 20.0  # 分隔线右移
-SHIFT_RIGHT = 40.0  # 右列右移
+DIV = 266.04      # original separator position
+A_END = 264.0     # after the left-column content (>12 tick at 262.2)
+C_START = 268.0   # before the right-column content (first element at 270.2)
+SHIFT_DIV = 20.0  # shift the separator right
+SHIFT_RIGHT = 40.0  # shift the right column right
 
 src = fitz.open(SRC); p = src[0]
 W, H = p.rect.width, p.rect.height
@@ -29,5 +31,5 @@ src.close()
 
 chk = fitz.open(OUT)
 chk[0].get_pixmap(dpi=600).save(OUT.replace(".pdf", ".png"))
-print(f"输出 {os.path.basename(OUT)}  {chk[0].rect.width:.0f}x{chk[0].rect.height:.0f}pt")
+print(f"Output {os.path.basename(OUT)}  {chk[0].rect.width:.0f}x{chk[0].rect.height:.0f}pt")
 chk.close()

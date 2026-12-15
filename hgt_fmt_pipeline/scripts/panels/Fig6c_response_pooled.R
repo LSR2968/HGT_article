@@ -1,14 +1,14 @@
 # ==============================================================================
-# Fig6c_response_pooled_v51.R —— v5 的排版修复版（2026-11-16，README 三十五）：
-#   仅两处字号变化：ns 6.9 -> 8.6pt、面板标题 8.6 -> 9.5pt（统一字号层级），
-#   其余与 v5 完全一致；输出为新文件，不覆盖 v5。
+# Fig6c_response_pooled.R -- layout fix based on v5 (2026-11-16, README item 35):
+#   Two font-size changes: ns 6.9 -> 8.6pt and panel title 8.6 -> 9.5pt (unified hierarchy),
+#   otherwise identical to v5; writes a new file without overwriting v5.
 # ==============================================================================
 # ==============================================================================
-# 当前名：Fig6c_response_pooled_v5.R（2026-11-13 统一编号）｜原名 Fig6b_response_pooled_v2.R，输出本就是 4c
+# Current name: Fig6c_response_pooled.R; previously published under a different number; output is panel 4c.
 # FMT_34_fig5c_response_pooled.R
-# 2026-11-10 字母前移：装配名改为 Fig6b（原 Fig6c）
-# Fig. 4b 右侧条形图单独成图：三队列合并，只保留 Low / High 两根柱
-# 分组：各队列内供体 P-P 中位数切分（与主分析一致）
+# 2026-11-10: panel letters shifted; assembly name changed to Fig6b (formerly Fig6c).
+# Right-hand bar chart of Fig. 4b as a standalone panel: pooled cohorts, Low / High bars only.
+# Grouping: donors split by within-cohort P-P median (consistent with the main analysis).
 # ==============================================================================
 suppressMessages(library(readxl))
 
@@ -21,7 +21,7 @@ fm[] <- lapply(fm, as.character)
 fm$PP   <- suppressWarnings(as.numeric(fm$PP_share))
 fm$days <- suppressWarnings(as.numeric(fm$days_after_FMT))
 
-## ---- 与 FMT_11 相同的患者集：有 Pre 与首次 Post 的 P-P 值 ----
+## ---- Same patient set as FMT_11: Pre and first post-FMT P-P values available ----
 rec <- fm[fm$Donor_or_Recipient == "Recipient" & !is.na(fm$PP), ]
 pre <- aggregate(PP ~ ProjectID + Patient_ID, data = rec[rec$TP_harmonized == "Before_FMT", ], FUN = mean)
 names(pre)[3] <- "pre"
@@ -31,16 +31,16 @@ po <- po[order(po$ProjectID, po$Patient_ID, po$days), ]
 po <- po[!duplicated(paste(po$ProjectID, po$Patient_ID)),
          c("ProjectID","Patient_ID","donor_id","Response_group")]
 pat <- merge(pre, po, by = c("ProjectID","Patient_ID"))
-## 纳入 L03：Table S1 标注 non-responder，无 RECIST 等级
+## Include L03: Table S1 labels this patient non-responder, but no RECIST grade is available
 k03 <- which(pat$ProjectID == "PRJCA044560" & pat$Patient_ID == "L03")
 pat <- pat[pat$Response_group %in% c("R","NR") | seq_len(nrow(pat)) %in% k03, ]
 pat$Response_group[pat$ProjectID == "PRJCA044560" & pat$Patient_ID == "L03"] <- "NR"
 
-## ---- 队列内中位数分组 ----
+## ---- Within-cohort median grouping ----
 don <- read.csv(Sys.getenv("FMT_DONOR_SHARE", file.path(ROOT, "data/example/donor_pp_share.csv")), stringsAsFactors = FALSE)
 don$Patient_ID <- as.character(don$Patient_ID)
 dl <- aggregate(PP_share ~ ProjectID + Patient_ID, don, FUN = mean)
-## ---- v7：三个队列合并后统一用全局中位数分组 ----
+## ---- v7: use the global median across the three pooled cohorts ----
 used <- dl[paste(dl$ProjectID, dl$Patient_ID) %in% paste(pat$ProjectID, pat$donor_id), ]
 gmed <- median(used$PP_share)
 mp <- setNames(ifelse(used$PP_share > gmed, "High", "Low"),
@@ -48,7 +48,7 @@ mp <- setNames(ifelse(used$PP_share > gmed, "High", "Low"),
 pat$grp <- unname(mp[paste(pat$ProjectID, pat$donor_id)])
 pat <- pat[!is.na(pat$grp), ]
 
-## ---- 汇总 ----
+## ---- Summary ----
 stat <- do.call(rbind, lapply(c("Low","High"), function(g) {
   s <- pat[pat$grp == g, ]
   k <- sum(s$Response_group == "R"); n <- nrow(s)
@@ -70,7 +70,7 @@ p_cmh <- tryCatch(mantelhaen.test(t3, correct = FALSE)$p.value, error = function
 
 COLS <- c(Low = "#0072B2", High = "#E69F00")
 BORDER <- c(Low = "#00507F", High = "#B36B00")
-CEXM <- 1.12   # 全局字号/元素放大系数
+CEXM <- 1.12   # global font/element scaling factor
 
 draw <- function() {
   par(mar = c(3.4, 3.4, 2.6, 0.6), mgp = c(2.0, 0.5, 0), family = "sans")
@@ -89,7 +89,7 @@ draw <- function() {
     segments(i - 0.09, ci[i,2], i + 0.09, ci[i,2], lwd = 0.9, col = "#333333")
     text(i, 7, sprintf("%.1f%%", stat$pct[i]), cex=CEXM*0.70, font = 1, col = "#222222")
   }
-  # 两柱上方的 ns 括号：直角门形，三段直线
+  # ns bracket above the two bars: rectangular gate shape, three straight segments
   yb0 <- 85; yb1 <- 94
   segments(1, yb0, 1, yb1, lwd = 0.80, col = "black")
   segments(1, yb1, 2, yb1, lwd = 0.80, col = "black")
