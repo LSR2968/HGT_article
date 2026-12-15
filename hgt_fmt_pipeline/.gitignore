@@ -1,0 +1,11 @@
+outputs/
+logs/
+*.Rhistory
+.RData
+.Rproj.user/
+__pycache__/
+.DS_Store
+
+# never commit real cohort data
+data/real/
+data/private/

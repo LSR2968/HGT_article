@@ -1,0 +1,32 @@
+# ---------------------------------------------------------------------------
+# Fig. 6 (v92) reproduction pipeline -- configuration
+# Paths are relative to the project root unless absolute.
+# Any key can be overridden with an environment variable FMT_<SECTION>_<KEY>.
+# ---------------------------------------------------------------------------
+
+project:
+  name: fmt-fig6-v92
+  version: 1.0.0
+
+paths:
+  metadata: data/example/FMT_fig_input_filled.xlsx        # sample-level metadata
+  donor_share: data/example/donor_pp_share.csv            # donor-level Prot-Prot share
+  module_matrix: data/example/PFAM_module_matrix.tsv      # samples x modules, row = RunID
+  cohort_table: data/example/FMT_cohort_table.xlsx        # Sheet1 used by panel A
+  out_dir: outputs
+
+# Parameters of the D panel (Fig6d_PFAM_modules_baselineP_v116.R reads them from env)
+fig6d:
+  wide: 1
+  base: 16
+  elem: 1.6
+  spacer: 0
+  tag: "_v121"
+
+# Panel files used by the A4 assembler (must match what the panel scripts write)
+panels:
+  a: Fig6a_cohort_overview_v40.pdf
+  b: Fig6b_first_post_pooled_v49.pdf
+  c: Fig6c_response_pooled_v51.pdf
+  d: Fig6d_PFAM_modules_baselineP_wide_v126.pdf
+  out: Fig6_combined_A4_v92.pdf

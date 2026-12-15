@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+title: "fmt-hgt-pipeline: Prot-Prot HGT analysis for FMT cohorts"
+message: "If you use this software, please cite the paper and the archived release."
+authors:
+  - family-names: "<SURNAME>"
+    given-names: "<GIVEN>"
+version: 0.1.0
+date-released: 2026-12-15
+license: MIT
+repository-code: "<REPOSITORY_URL>"
