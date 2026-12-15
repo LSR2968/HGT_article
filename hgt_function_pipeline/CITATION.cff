@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this pipeline, please cite the repository and the accompanying manuscript."
+title: "hgt-pipeline: HGT breakpoint profiling for human gut metagenomes"
+version: 1.0.0
+date-released: 2026-12-15
+license: MIT
+authors:
+  - family-names: "YOUR_NAME"
+    given-names: "YOUR_GIVEN_NAME"
+repository-code: "https://github.com/YOUR_GITHUB_USERNAME/hgt-pipeline"

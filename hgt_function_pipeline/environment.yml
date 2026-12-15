@@ -1,0 +1,14 @@
+name: hgt-pipeline
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  # Python core (steps 01, 02, 03, 04, 05, 07, 09, 11)
+  - python=3.10
+  - pandas=2.3
+  - numpy=2.0
+  - pyranges=0.1.4
+  - biopython=1.85
+  - bottleneck=1.4.2
+  # CD-HIT (step 03 clustering)
+  - cd-hit
