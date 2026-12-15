@@ -9,3 +9,8 @@ __pycache__/
 # never commit real cohort data
 data/real/
 data/private/
+
+# generated example inputs (create with data/example/make_example.py)
+data/example/*.xlsx
+data/example/*.csv
+data/example/*.tsv
