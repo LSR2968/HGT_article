@@ -1,6 +1,6 @@
-# hgt-pipeline
+# hgt_function_pipeline
 
-A Snakemake-free, Slurm-friendly workflow for profiling **horizontal gene transfer (HGT) breakpoint regions** in human gut metagenomes.
+A workflow for profiling **horizontal gene transfer (HGT) breakpoint regions gene annotation** in human gut metagenomes from localHGT output.
 
 Starting from per-sample HGT breakpoint tables, the pipeline:
 
@@ -13,7 +13,7 @@ Starting from per-sample HGT breakpoint tables, the pipeline:
 run_new_project.sh           master script: creates <PROJECT>_Run workspace, submits all steps as a Slurm dependency chain
 00_extract_localhgt_paths    list *_acc.csv breakpoint files + cohort metadata
 01_filter_and_window_stats   genes per 10 kb breakpoint window & window/contig ratios
-02_extract_gene_sequences    extract window/contig genes, translate (bacterial code 11)
+02_extract_gene_sequences    extract window/contig genes, translate
 03_cluster_and_annotate      CD-HIT clustering + cluster mapping table (+ dbCAN / eggNOG jobs in the master script)
 04_split_mapping_by_sample   split mapping table into per-sample tables
 05_merge_annotations         left-join eggNOG + dbCAN annotations per sample
@@ -41,10 +41,6 @@ conda activate hgt-pipeline
 
 ### One-shot mode (master script)
 
-Copy this repository to `TEMPLATE_DIR` on the cluster, edit the `EDIT HERE` block at the top of
-`run_new_project.sh` (`BASE_DIR`, `TEMPLATE_DIR`, `ANNOTATION_DB_DIR`, `PUBLIC_DATA_ROOT`) and the
-`EDIT HERE` blocks in the Slurm scripts, then:
-
 ```bash
 bash run_new_project.sh <PROJECT_NAME>          # start from step 00
 bash run_new_project.sh <PROJECT_NAME> 5        # resume from step 05 (START_STEP = 5)
@@ -52,8 +48,7 @@ bash run_new_project.sh <PROJECT_NAME> 5        # resume from step 05 (START_STE
 
 The master script copies the template into `${BASE_DIR}/${PROJECT_NAME}_Run`, links the project's
 `LocalHGT`/`localHGT` directory, creates the needed `logs/` and `*_results/` directories and submits
-steps 00–09 as a Slurm `afterok` dependency chain (steps 06 and 08 are optional summary steps and
-are not part of this repository).
+steps as a Slurm `afterok` dependency chain.
 
 ### Step-by-step mode
 
@@ -76,7 +71,7 @@ python create_mapping_table.py
 # 04: split the full mapping table into per-sample files
 cd ../04_split_mapping_by_sample/code && python 01_split_mapping.py
 
-# 05: merge eggNOG + dbCAN annotations (multiprocessing on one fat node)
+# 05: merge eggNOG + dbCAN annotations
 cd ../../05_merge_annotations/code && sbatch run_multicore.slurm
 
 # 07: build sample x feature matrices (per Side)
@@ -86,26 +81,12 @@ cd ../../07_feature_matrix/code && sbatch run_python.sh
 cd ../../09_filter_low_abundance && python 09_pre_ab_filter_from.py
 ```
 
-## Input / output conventions
-
-| Convention | Description |
-|---|---|
-| Breakpoint table | One `*_acc.csv` per sample. Column names used: `from_ref`, `from_pos`, `to_ref`, `to_pos`, `cross_split_reads` (rows with `< 2` are dropped). |
-| Sample name | Derived from the file name by stripping the `acc.csv` suffix and an optional `.` / `_`. |
-| Side | HGT events are split into `from` and `to` sides; all downstream matrices are written per side. |
-| Feature names | `PFAM:<id>`, `KO:<id>`, `COG:<letter>`. |
-| Feature weighting | For each gene, annotation identifiers are weighted by `1/N` (N = number of identifiers of that type on the gene), then divided by the number of genes on that Side. |
-| Window | ±5 kb around the breakpoint (10 kb window); a gene counts if ≥ 50% of its length overlaps the window. |
-| Placeholders | `cohort_A`, `cohort_B`, `results/…`, `/path/to/...` and `YOUR_...` mark paths/metadata that must be adapted to your own data. No study-specific cohort IDs are included. |
-
 ## Repository layout
 
 ```
 environment.yml
 .gitignore
 LICENSE
-CITATION.cff
-CHANGELOG.md
 README.md
 run_new_project.sh
 ├── 00_extract_localhgt_paths/
@@ -117,16 +98,6 @@ run_new_project.sh
 ├── 07_feature_matrix/code/
 └── 09_filter_low_abundance/
 ```
-
-## Known issues (kept as-is from the original scripts)
-
-These were left unchanged during translation:
-
-- `01_filter_and_window_stats/run_hgt_array.slurm` and `02_extract_gene_sequences/run_hgt_extract.slurm` assume 40 array tasks (`--array=0-39` and `--total_tasks 40`); adjust both together.
-- Conda environment names are not uniform across the original scripts: `run_new_project.sh` and `run_multicore.slurm` use `python-3.8`, while `run_hgt_array.slurm` / `run_hgt_extract.slurm` use `bed_map` (and `cluster.slurm` uses `CD_hit`). Unify them or create all named environments.
-- `run_new_project.sh` uses `cp -r "$TEMPLATE_DIR" "$WORK_DIR"` when starting from step 0; if `TEMPLATE_DIR` is a git checkout, `.git/` and documentation files are copied as well.
-- `run_new_project.sh` expects `run_dbcam.sh` (file name spelled this way in the annotation DB) and `run_egg.sh` inside the synced annotation directory; they are not part of this repository.
-
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
