@@ -43,17 +43,17 @@ py <- Sys.getenv("FMT_PYTHON", "python3")
 
 if (!validate_inputs(cfg, root)) die("input validation failed")
 
-run_step(rscript, file.path(root, "scripts/panels/Fig6a_cohort_overview_v39.R"), "fig6a_v39")
-run_step(rscript, file.path(root, "scripts/panels/Fig6b_first_post_pooled_v49.R"), "fig6b_v49")
-run_step(rscript, file.path(root, "scripts/panels/Fig6c_response_pooled_v51.R"), "fig6c_v51")
+run_step(rscript, file.path(root, "scripts/panels/Fig6a_cohort_overview.R"), "fig6a_v39")
+run_step(rscript, file.path(root, "scripts/panels/Fig6b_first_post_pooled.R"), "fig6b_v49")
+run_step(rscript, file.path(root, "scripts/panels/Fig6c_response_pooled.R"), "fig6c_v51")
 d <- cfg$fig6d
-run_step(rscript, file.path(root, "scripts/panels/Fig6d_PFAM_modules_baselineP_v116.R"), "fig6d_v121",
+run_step(rscript, file.path(root, "scripts/panels/Fig6d_PFAM_modules_baselineP.R"), "fig6d_v121",
          c(paste0("FIG6D_WIDE=", d$wide), paste0("FIG6D_BASE=", d$base), paste0("FIG6D_ELEM=", d$elem),
            paste0("FIG6D_SPACER=", d$spacer), paste0("FIG6D_TAG=", d$tag)))
-run_step(py, file.path(root, "scripts/panels/make_Fig6a_wider_v40.py"), "widen_a_v40")
-run_step(py, file.path(root, "scripts/panels/make_Fig6d_wider_v125.py"), "widen_d_v125")
-run_step(py, file.path(root, "scripts/panels/make_Fig6d_v126_labels.py"), "label_d_v126")
-run_step(py, file.path(root, "scripts/panels/make_Fig6_A4_v92.py"), "assemble_A4_v92")
+run_step(py, file.path(root, "scripts/panels/make_Fig6a_wider.py"), "widen_a_v40")
+run_step(py, file.path(root, "scripts/panels/make_Fig6d_wider.py"), "widen_d_v125")
+run_step(py, file.path(root, "scripts/panels/make_Fig6d_labels.py"), "label_d_v126")
+run_step(py, file.path(root, "scripts/panels/make_Fig6_A4.py"), "assemble_A4_v92")
 
 final <- file.path(out_dir, "panels", cfg$panels$out)
 if (!file.exists(final)) die("final figure not produced: ", final)

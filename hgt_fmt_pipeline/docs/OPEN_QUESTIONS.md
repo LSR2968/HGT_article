@@ -2,7 +2,7 @@
 
 1. **Panel D pooled-P annotations.** The published `Fig6d_…_wide_v121.pdf`
    contains `P = 0.006` and `P = 0.008` (pooled post-FMT tests). The last
-   archived script (`Fig6d_PFAM_modules_baselineP_v116.R`) computes these
+   archived script (`Fig6d_PFAM_modules_baselineP.R`) computes these
    (`p_post`) but does not draw them; the v117–v121 script iterations are not
    in the repository. Re-running the pipeline therefore reproduces A/B/C
    exactly and D minus those two labels. Decide: recover the intermediate

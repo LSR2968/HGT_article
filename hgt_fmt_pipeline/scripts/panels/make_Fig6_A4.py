@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Fig6 A4 横向 v90：A=v40 / B=v49 / C=v51 / D=v124（两栏间隙压到与 A、B 之间相当）。"""
+"""Assemble Fig. 6 on an A4 landscape page: A=v40 / B=v49 / C=v51 / D=v124.
+The D-panel gap is matched to the A/B gap.
+"""
 import os, fitz
 
 ROOT = os.environ.get("FMT_PROJECT_ROOT") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -20,7 +22,7 @@ CLIP = {
 avail_w = A4W - 2 * MX
 A_W = 495.0
 B_W = avail_w - A_W - GAP
-row1_h = 233.0   # 保持第一行高度不变，A 略矮时纵向居中
+row1_h = 233.0   # keep the first-row height; centre A vertically when it is shorter
 
 C_W = 198.5
 row2_h = C_W / 0.82
@@ -60,4 +62,4 @@ doc.close()
 d = fitz.open(out)
 pix = d[0].get_pixmap(dpi=300)
 pix.save(os.path.join(BASE, "Fig6_combined_A4_v92.png"))
-print(f"\nPDF {d[0].rect.width:.0f}x{d[0].rect.height:.0f}pt  底部余量 {A4H - (row2_y + row2_h):.0f}pt")
+print(f"\nPDF {d[0].rect.width:.0f}x{d[0].rect.height:.0f}pt  bottom margin {A4H - (row2_y + row2_h):.0f}pt")
