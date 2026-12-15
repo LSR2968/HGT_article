@@ -1,0 +1,18 @@
+# results and logs
+results/
+# local config with real paths
+config/config.yml
+
+# R
+.Rhistory
+.RData
+.Rproj.user
+
+# python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+results_demo/
+results_fig4/

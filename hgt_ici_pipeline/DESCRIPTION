@@ -1,0 +1,27 @@
+Package: hgticipipeline
+Type: Package
+Title: HGT Analysis Pipeline for ICI Cohorts
+Version: 0.1.0
+Authors@R: person("Your", "Name", email = "you@example.com", role = c("aut", "cre"))
+Description: Reproducible pipeline for horizontal gene transfer (HGT) analysis in
+    immune checkpoint inhibitor (ICI) cohorts: input validation, preprocessing,
+    quality control, random-effects meta-analysis and figure generation.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.3.0)
+Imports:
+    ggplot2 (>= 3.4.0),
+    dplyr (>= 1.1.0),
+    tidyr (>= 1.3.0),
+    readr (>= 2.1.0),
+    tibble (>= 3.1.0),
+    stringr (>= 1.5.0),
+    data.table (>= 1.14.0),
+    yaml (>= 2.3.0),
+    optparse (>= 1.7.0),
+    meta (>= 6.0.0),
+    svglite (>= 2.1.0),
+    scales (>= 1.2.0),
+    patchwork (>= 1.1.0),
+    ggrepel (>= 0.9.0)
+Remotes: github::hrbrmstr/ggrepel
