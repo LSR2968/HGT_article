@@ -15,7 +15,7 @@ paths:
   cohort_table: data/example/FMT_cohort_table.xlsx        # Sheet1 used by panel A
   out_dir: outputs
 
-# Parameters of the D panel (Fig6d_PFAM_modules_baselineP_v116.R reads them from env)
+# Parameters of the D panel (Fig6d_PFAM_modules_baselineP.R reads them from env)
 fig6d:
   wide: 1
   base: 16

@@ -39,13 +39,13 @@ Rscript scripts/FMT_run_all.R
 
 | Panel | Script (under `scripts/panels/`) | Input | Output |
 |---|---|---|---|
-| A | `Fig6a_cohort_overview_v39.R` → `make_Fig6a_wider_v40.py` | `FMT_cohort_table.xlsx` (Sheet1), `assets/icons/*.png` | `Fig6a_cohort_overview_v40.pdf` |
-| B | `Fig6b_first_post_pooled_v49.R` | `FMT_fig_input_filled.xlsx`, `donor_pp_share.csv` | `Fig6b_first_post_pooled_v49.pdf` (+ `_stats.csv`, `_composition.csv`) |
-| C | `Fig6c_response_pooled_v51.R` | `FMT_fig_input_filled.xlsx`, `donor_pp_share.csv` | `Fig6c_response_pooled_v51.pdf` (+ `.csv`) |
-| D | `Fig6d_PFAM_modules_baselineP_v116.R` (`FIG6D_WIDE=1 BASE=16 ELEM=1.6 SPACER=0 TAG=_v121`) → `make_Fig6d_wider_v125.py` → `make_Fig6d_v126_labels.py` | `PFAM_module_matrix.tsv`, `FMT_fig_input_filled.xlsx`, `donor_pp_share.csv` | `Fig6d_…_wide_v121/v125/v126.pdf` (+ `_stats.csv`) |
-| A4 | `make_Fig6_A4_v92.py` | the four panel PDFs above | `Fig6_combined_A4_v92.pdf` |
+| A | `Fig6a_cohort_overview.R` → `make_Fig6a_wider.py` | `FMT_cohort_table.xlsx` (Sheet1); pictograms are embedded in the R script | `Fig6a_cohort_overview_v40.pdf` |
+| B | `Fig6b_first_post_pooled.R` | `FMT_fig_input_filled.xlsx`, `donor_pp_share.csv` | `Fig6b_first_post_pooled_v49.pdf` (+ `_stats.csv`, `_composition.csv`) |
+| C | `Fig6c_response_pooled.R` | `FMT_fig_input_filled.xlsx`, `donor_pp_share.csv` | `Fig6c_response_pooled_v51.pdf` (+ `.csv`) |
+| D | `Fig6d_PFAM_modules_baselineP.R` (`FIG6D_WIDE=1 BASE=16 ELEM=1.6 SPACER=0 TAG=_v121`) → `make_Fig6d_wider.py` → `make_Fig6d_labels.py` | `PFAM_module_matrix.tsv`, `FMT_fig_input_filled.xlsx`, `donor_pp_share.csv` | `Fig6d_…_wide_v121/v125/v126.pdf` (+ `_stats.csv`) |
+| A4 | `make_Fig6_A4.py` | the four panel PDFs above | `Fig6_combined_A4_v92.pdf` |
 
-The D-panel environment variables live under `fig6d:` in `config/config.yml`. Panel A4 geometry (page size, margins, clip boxes) is inside `make_Fig6_A4_v92.py` unchanged from the original.
+The D-panel environment variables live under `fig6d:` in `config/config.yml`. Panel A4 geometry (page size, margins, clip boxes) is inside `make_Fig6_A4.py` unchanged from the original.
 
 ## Repository layout
 
