@@ -1,99 +1,90 @@
 #!/usr/bin/env Rscript
 # =============================================================================
-# Fig. 3 (ICI therapy) —— Nature 级矢量图全套
-# v2（2026-11-03）：按老师六条意见 + 四张参考图重排
-# -----------------------------------------------------------------------------
-# 面板方案
-#   A  队列构成（癌种 × R/NR 堆叠条）
-#   B  PCA：淡化点 + 虚线置信椭圆 + 大 × 质心 + 顶部/右侧两个箱线图 + PERMANOVA
-#   C  跨队列 R/NR 判据（不重画，见 README §4：ICU 队列未统一 RECIST）
-#   D  12 单元 meta 森林图（image4 版式：点按权重、色按病种、0 处红线）
-#   E  基线样本 genus 水平 P-P HGT 频率
-#   F  治疗过程动态变化（pre → post，R vs NR）
-#   G  单队列纵向轨迹（PRJNA505228）
-#   H  原 F：pooled 箱线图（右下角）
-# -----------------------------------------------------------------------------
-# 数据分两套，务必分清：
-#   横向面板 A/B/D/E → data/261013/（2026-10-13 重跑，n=667 基线；仅基线）
-#   纵向面板 F/G/H   → ../timeseries/ts_ICI_sample_features.csv（4 队列 226 样本，含 pre/post）
-#                       ⚠️ 该表来自更早一次提取，不是 261013。若要统一口径，
-#                       需用同一个 01therapy_ExtractPair_Final.R 把治疗后样本也提一遍。
-# -----------------------------------------------------------------------------
-# 用法：
-#   Rscript plot/Fig4_therapy_nature.R inspect   # 自检，不出图
-#   Rscript plot/Fig4_therapy_nature.R plot      # 出全套 PDF + SVG
-# =============================================================================
-
-# =============================================================================
-# §0  CONFIG
-# =============================================================================
+# Shared configuration and helpers for the Figure 4 panel scripts.
+#
+# Panels:
+#   A - cohort composition (cancer type x response).
+#   B - PCoA with confidence ellipses, centroids, marginal boxplots and PERMANOVA.
+#   C - cross-cohort direction consistency.
+#   D - meta-analysis forest plot.
+#   E - baseline genus-level P-P HGT frequency.
+#   F - within-patient change from baseline to post-treatment.
+#   G - longitudinal trajectory for one cohort.
+#
+# Two data sources are used and must not be mixed:
+#   Panels A/B/D/E: data/261013/ (667 baseline samples).
+#   Panels F/G: ../timeseries/ts_ICI_sample_features.csv (longitudinal samples).
+#
+# Usage:
+#   Rscript <panel_render_script>.R
+#
 WORKDIR    <- Sys.getenv("FIG4_WD",   ".")
 DATA_DIR   <- Sys.getenv("FIG4_DATA", file.path(WORKDIR, "data/261013"))
 META_RDATA <- Sys.getenv("FIG4_RDATA", file.path(WORKDIR, "data/meta_with_acc_therapy.RData"))
 LONGI_FILE <- Sys.getenv("FIG4_LONGI", file.path(WORKDIR, "../timeseries/ts_ICI_sample_features.csv"))
 META_CSV   <- Sys.getenv("FIG4_META_CSV",
-              file.path(WORKDIR, "../../治疗队列合并汇总表v3_enriched_withHGMT.csv"))
-## 面板 E 的口径（★ 影响很大，见 README §十一）
-##   all_baseline   = 全部 667 个基线样本（默认，统计效力最高）
-##   longi_baseline = 纵向队列的全部基线（73）
-##   paired_baseline= 配对患者的基线（23，纯基线但样本极少）
-##   paired_all     = 配对患者的全部时点（83 = 23 基线 + 63 治疗后）★ 这是原图口径，混了时点
+              file.path(WORKDIR, "../../metadata_enriched_withHGMT.csv"))
+## Panel E scope (important; see the README).
+##   all_baseline    = all 667 baseline samples (default, highest power).
+##   longi_baseline  = all baseline samples from longitudinal cohorts (73).
+##   paired_baseline = baseline samples from paired patients (23, small sample size).
+##   paired_all      = all time points from paired patients (83 = 23 baseline + 63 post-treatment).
 E_SCOPE  <- Sys.getenv("FIG4_E_SCOPE", "all_baseline")
-## 面板 C：CC vs ICI 方向一致性
+## Panel C: case-control vs ICI direction consistency.
 C_SHARED <- Sys.getenv("FIG4_C_SHARED",
              file.path(WORKDIR, "timeseries3/data/ts3_CC_vs_ICI_genus_shared.csv"))
-C_P_CUT  <- as.numeric(Sys.getenv("FIG4_C_PCUT", "0.05"))   # 用未校正 CC_P 筛显著集
-## 面板 B 的 PCA 输入（与原文 04therapy_PCA_hellinger.R 完全一致）
-PHY_RDS    <- Sys.getenv("FIG4_PHY_RDS", file.path(WORKDIR, "data/all_acc_PhylumV2.rds"))
-## 逐样本属对频率（面板 E 的口径切换用）
+C_P_CUT  <- as.numeric(Sys.getenv("FIG4_C_PCUT", "0.05"))   # Select pairs by unadjusted CC_P.
+## Panel B input (same as the original 04therapy_PCA_hellinger.R).
+PHY_RDS    <- Sys.getenv("FIG4_PHY_RDS", file.path(WORKDIR, "data/all_acc_Phylum.rds"))
+## Per-sample pair frequencies (for switching panel E scope).
 PERSAMPLE_G <- Sys.getenv("FIG4_PERSAMPLE",
               file.path(WORKDIR, "longi_ici_20260917/out_longi/persample_genus_inProt.csv"))
-## 逐样本逐属对的纵向明细（面板 F 哑铃图、G 轨迹）
+## Longitudinal per-sample pair detail (panel F dumbbell and panel G trajectory).
 PAIR_DETAIL <- Sys.getenv("FIG4_PAIRDETAIL",
               file.path(WORKDIR, "longi_ici_20260917/genus_pair_detail.csv"))
 TOP_N_PAIRS <- 20L
 OUT_DIR    <- Sys.getenv("FIG4_OUT",  file.path(WORKDIR, "plot/out"))
 
-## ---- Nature 版式 ----
+## ---- Nature layout ----
 MM_IN    <- 1/25.4
-W_1COL   <-  89 * MM_IN      # Nature 单栏
-W_2COL   <- 183 * MM_IN      # Nature 双栏
+W_1COL   <-  89 * MM_IN      # Nature single column.
+W_2COL   <- 183 * MM_IN      # Nature double column.
 BASE_SIZE   <- as.numeric(Sys.getenv("FIG4_BASE_SIZE", "7"))
 BASE_FAMILY <- "Arial"
 
-## ---- 配色（2026-11-23 起与 Fig 5d 统一：NR = 蓝，R = 橙，Okabe–Ito）----
-## Fig 5d 的实际取色：填充 #0072B2 / #E69F00，描边 #00507F / #B36B00
+## ---- Colours match Fig 5d (NR blue, R orange, Okabe-Ito) ----
+## Fig 5d colours: fill #0072B2 / #E69F00, border #00507F / #B36B00.
 COL_NR   <- "#0072B2"; COL_R  <- "#E69F00"; COL_GREY <- "#9A9A9A"
 COL_NR_DK <- "#00507F"; COL_R_DK <- "#B36B00"
-## 图例与坐标轴的组顺序统一为「先 NR 再 R」
+## Use NR before R in legends and axes.
 PAL_RESP <- c(NR = COL_NR, R = COL_R)
-PAL_RESP_DK <- c(NR = COL_NR_DK, R = COL_R_DK)   # 叠在浅色箱体上的散点/线条用
-FILL_ALPHA  <- 0.55                              # 全图统一的填充透明度（同 Fig 5d）
-## 面板 A（legacy 风格）与面板 C 共用同一套组配色
+PAL_RESP_DK <- c(NR = COL_NR_DK, R = COL_R_DK)   # Points and lines over light boxplots.
+FILL_ALPHA  <- 0.55                              # Uniform fill alpha (same as Fig 5d).
+## Panels A (legacy style) and C share the same group colours.
 PAL_A_LEGACY <- c(NR = COL_NR, R = COL_R)
 PAL_DIS  <- c(GC = "#4C72B0", GYN = "#DD8452", Melanoma = "#55A868",
               NEN = "#C44E52", NSCLC = "#8172B3", UGB = "#937860", HCC = "#DAA520")
 
-## ---- 关键开关 ----
+## ---- Key switches ----
 STYLE_FOREST <- Sys.getenv("STYLE_FOREST", "image4")   # image4 | single
 STYLE_A      <- Sys.getenv("STYLE_A", "legacy")      # legacy | legacy_zh | unified
-## 若指定，则用外部森林图（03therapy_meta_Vqi_ggplot.R 的产出）作为 D 面板，
-## 本脚本自绘的那张改存为 Fig4_D_forest_native.*
+## If set, use an external forest plot as panel D;
+## the internally drawn version is saved as Fig4_D_forest_native.*.
 D_EXTERNAL   <- Sys.getenv("FIG4_D_PNG", "")
-## 面板 A 色块之间的白色分隔线粗细（pt）。0 = 不要分隔线，两色直接相接（当前设定）。
-## 若想恢复原图那种极细白线，设成 0.2。
+## White separator width between panel A bars (pt). 0 means no separator (current setting).
+## Set to 0.2 to restore the very thin white separators used in the original figure.
 A_SEG_LW     <- as.numeric(Sys.getenv("A_SEG_LW", "0"))
 SHOW_P_POOL  <- Sys.getenv("SHOW_P_POOL", "perm")      # perm | raw | none
 N_PERM       <- as.integer(Sys.getenv("N_PERM", "9999"))
 N_PERM_ADONIS<- as.integer(Sys.getenv("N_PERM_ADONIS", "9999"))
-MAT_D        <- Sys.getenv("FIG4_MAT_D", "1_Phylum_freq_raw.csv")   # D 用门水平 raw
-MAT_E        <- Sys.getenv("FIG4_MAT_E", "3_PP_Genus_freq_raw.csv") # E/H 用 P-P 属级 raw
+MAT_D        <- Sys.getenv("FIG4_MAT_D", "1_Phylum_freq_raw.csv")   # Phylum-level matrix for panel D.
+MAT_E        <- Sys.getenv("FIG4_MAT_E", "3_PP_Genus_freq_raw.csv") # P-P genus-level matrix for panels E/H.
 MIN_UNIT_N   <- 10L
 TRAJ_PRJ     <- "PRJNA505228"
 EXPORT_TIFF  <- Sys.getenv("EXPORT_TIFF", "0") == "1"
 
 # =============================================================================
-# §1  基础
+# Section 1 - Basics.
 # =============================================================================
 suppressPackageStartupMessages({
   library(readr); library(dplyr); library(tidyr); library(tibble)
@@ -106,21 +97,21 @@ msg <- function(...) cat(sprintf("[%s] ", format(Sys.time(), "%H:%M:%S")), ..., 
 die <- function(...) { cat("!! ", ..., "\n", sep = ""); quit(status = 1) }
 
 PT_MM <- 72.27 / 25.4
-tsize <- function(pt) pt / PT_MM       # geom_text/annotate 的 size 单位是 mm
+tsize <- function(pt) pt / PT_MM       # geom_text/annotate size is in mm.
 
-msg("工作目录: ", normalizePath(WORKDIR))
+msg("Working directory: ", normalizePath(WORKDIR))
 
-# ---- 1.1 读 pair 矩阵 ----
+# ---- 1.1 Read pair matrix ----
 read_pair_matrix <- function(fname, dirn = DATA_DIR, sep = "&") {
   f <- if (file.exists(fname)) fname else file.path(dirn, fname)
-  if (!file.exists(f)) die("缺文件: ", f)
+  if (!file.exists(f)) die("File not found: ", f)
   m <- read.csv(f, row.names = 1, check.names = FALSE)
   m[] <- lapply(m, as.numeric)
   keep <- grepl(sep, colnames(m), fixed = TRUE)
-  if (!sum(keep)) die(fname, " 无 '&' 分隔的 pair 列；前 5 列名: ",
+  if (!sum(keep)) die(fname, " has no pair columns separated by '&'; first 5 column names: ",
                       paste(head(colnames(m), 5), collapse = " | "))
   m <- as.matrix(m[, keep, drop = FALSE]); m[is.na(m)] <- 0
-  msg(sprintf("%-34s %4d 样本 x %5d pair", basename(f), nrow(m), ncol(m)))
+  msg(sprintf("%-34s %4d samples x %5d pairs", basename(f), nrow(m), ncol(m)))
   m
 }
 
@@ -130,12 +121,12 @@ pretty_pair <- function(x, sep = "&") {
          character(1))
 }
 
-# ---- 1.2 元数据：直接从 RData 拿 valid_samples ----
+# ---- 1.2 Metadata: read valid_samples from RData ----
 read_meta <- function() {
-  if (!file.exists(META_RDATA)) die("缺元数据: ", META_RDATA)
+  if (!file.exists(META_RDATA)) die("Metadata not found: ", META_RDATA)
   e <- new.env(); load(META_RDATA, envir = e)
   v <- e$valid_samples
-  if (is.null(v)) die(META_RDATA, " 里没有 valid_samples 对象")
+  if (is.null(v)) die(META_RDATA, " does not contain valid_samples")
   md <- as_tibble(v)
   if (!"Sampling_time_point" %in% colnames(md)) md$Sampling_time_point <- NA_character_
   r <- toupper(trimws(as.character(md$Response)))
@@ -144,19 +135,19 @@ read_meta <- function() {
   md$.id  <- as.character(md$TargetID)
   md$.prj <- as.character(md$ProjectID)
   md$.dis <- as.character(md$Disease)
-  msg(sprintf("元数据 %d 样本 | R=%d NR=%d | 队列 %d | 癌种 %d",
+  msg(sprintf("Metadata %d samples | R=%d NR=%d | cohorts %d | cancer types %d",
               nrow(md), sum(md$.R == "R", na.rm = TRUE), sum(md$.R == "NR", na.rm = TRUE),
               n_distinct(md$.prj), n_distinct(md$.dis)))
   md
 }
 
-# ---- 1.3 纵向特征表（面板 F/G/H）----
+# ---- 1.3 Longitudinal feature table (panels F/G) ----
 read_longi <- function() {
-  if (!file.exists(LONGI_FILE)) { message("!! 缺纵向表: ", LONGI_FILE); return(NULL) }
+  if (!file.exists(LONGI_FILE)) { message("!! Longitudinal table not found: ", LONGI_FILE); return(NULL) }
   lg <- read.csv(LONGI_FILE, stringsAsFactors = FALSE) %>% as_tibble()
   need <- c("ProjectID", "RunID", "Response", "phase", "PP_burden", "Sampling_time_point")
   miss <- setdiff(need, colnames(lg))
-  if (length(miss)) { message("!! 纵向表缺列: ", paste(miss, collapse = ", ")); return(NULL) }
+  if (length(miss)) { message("!! Longitudinal table missing columns: ", paste(miss, collapse = ", ")); return(NULL) }
   dmap <- c(Before_ICI = 0, ICI_1W = 7, ICI_1M = 30, ICI_3M = 90,
             ICI_6M = 180, ICI_1Y = 365, ICI_10Y = 730)
   lg <- lg %>% mutate(
@@ -165,7 +156,7 @@ read_longi <- function() {
     .day = unname(dmap[as.character(Sampling_time_point)]),
     .is_base = phase == "pre")
 
-  ## 关联富集元数据：拿 Patient_ID 与真实天数（配对分析的必需品）
+  ## Link enriched metadata to obtain Patient_ID and actual days (required for paired analysis).
   if (file.exists(META_CSV)) {
     em <- read.csv(META_CSV, check.names = FALSE, colClasses = "character")
     pid <- if ("Patient_ID" %in% colnames(em)) trimws(em$Patient_ID) else rep(NA_character_, nrow(em))
@@ -177,21 +168,21 @@ read_longi <- function() {
              .pat = ifelse(is.na(.pat) | .pat == "",
                            paste(.prj, .id, sep = "|"), .pat)) %>%
       select(-.rday)
-    msg(sprintf("已关联患者 ID：%d/%d 有 Patient_ID，%d 有真实天数",
+    msg(sprintf("Linked patient IDs: %d/%d have Patient_ID, %d have actual days",
                 sum(!is.na(lut$.pat[match(lg$.id, lut$.id)])),
                 nrow(lg), sum(is.finite(lg$.day))))
   } else {
-    message("!! 未找到富集元数据（无 Patient_ID / 真实天数）: ", META_CSV)
+    message("!! Enriched metadata not found (no Patient_ID / actual days): ", META_CSV)
     lg$.pat <- paste(lg$.prj, lg$.id, sep = "|")
   }
-  msg(sprintf("纵向表 %d 样本 | pre=%d post=%d | 队列 %d",
+  msg(sprintf("Longitudinal table %d samples | pre=%d post=%d | cohorts %d",
               nrow(lg), sum(lg$.is_base), sum(!lg$.is_base), n_distinct(lg$.prj)))
   lg
 }
 
-# ---- 1.4 属对明细（面板 F / G）----
-## 与 geom_boxplot 完全一致的五数概括（boxplot.stats 用 fivenum，n 小时与 ggplot 的分位数不一致，
-## 会导致须帽错位、须线长度算成 0）。分位数用 type = 7，须端取 1.5 IQR 内的最极端观测。
+# ---- 1.4 Pair detail (panels F / G) ----
+## Five-number summary matching geom_boxplot (boxplot.stats uses fivenum, which differs from ggplot quantiles for small n;
+## this can misalign caps and produce zero-length whiskers). Use type = 7 quantiles and the most extreme observations within 1.5 IQR.
 box5 <- function(x) {
   q <- stats::quantile(x, c(0.25, 0.75), names = FALSE, type = 7)
   iqr <- diff(q)
@@ -202,24 +193,24 @@ box5 <- function(x) {
 }
 
 read_pair_detail <- function() {
-  if (!file.exists(PAIR_DETAIL)) { message("!! 缺属对明细: ", PAIR_DETAIL); return(NULL) }
+  if (!file.exists(PAIR_DETAIL)) { message("!! Pair detail not found: ", PAIR_DETAIL); return(NULL) }
   d <- read.csv(PAIR_DETAIL, stringsAsFactors = FALSE) %>% as_tibble()
   need <- c("RunID","tax_pair","proportion","ProjectID","Patient_ID",
             "timepoint_label","nominal_days","Response")
   miss <- setdiff(need, colnames(d))
-  if (length(miss)) { message("!! 属对明细缺列: ", paste(miss, collapse = ", ")); return(NULL) }
+  if (length(miss)) { message("!! Pair detail missing columns: ", paste(miss, collapse = ", ")); return(NULL) }
   d <- d %>% mutate(
     .id = as.character(RunID), .prj = as.character(ProjectID),
     .pat = as.character(Patient_ID), .pair = as.character(tax_pair),
     .day = suppressWarnings(as.numeric(nominal_days)),
     .R   = recode(toupper(trimws(Response)), "R" = "R", "NR" = "NR", .default = NA_character_))
-  msg(sprintf("属对明细 %d 行 | %d 样本 | %d 属对 | 队列 %d",
+  msg(sprintf("Pair detail %d rows | %d samples | %d pairs | cohorts %d",
               nrow(d), n_distinct(d$.id), n_distinct(d$.pair), n_distinct(d$.prj)))
   d
 }
 
 # =============================================================================
-# §2  主题
+# Section 2 - Theme.
 # =============================================================================
 theme_nature <- function(base_size = BASE_SIZE, base_family = BASE_FAMILY) {
   theme_classic(base_size = base_size, base_family = base_family) +
@@ -247,16 +238,16 @@ theme_nature <- function(base_size = BASE_SIZE, base_family = BASE_FAMILY) {
 }
 THEME <- theme_nature()
 
-## 叠放用的小面板主题：白底细灰边、无轴文字（数据自明）
+## Inset theme: white background, thin grey border, no axis text.
 THEME_MINI <- THEME + theme(
     panel.background = element_rect(fill = "white", colour = "grey75", linewidth = 0.3),
     plot.background  = element_rect(fill = "white", colour = NA),
     axis.text = element_blank(), axis.title = element_blank(),
     axis.ticks = element_blank(), panel.grid = element_blank())
 
-## ★ geom_text / geom_label / annotate 不继承 theme 的 base_family，
-##   不显式设置会回落到设备默认字体（cairo 下是 Helvetica），
-##   与主题的 Arial 混排 -> 字母间距忽紧忽松。这里统一改掉。
+## geom_text / geom_label / annotate do not inherit the theme base_family;
+## without an explicit setting they fall back to the device default (Helvetica under cairo),
+## which mixed with Arial causes uneven spacing. Set the family explicitly.
 update_geom_defaults("text",  list(family = BASE_FAMILY))
 update_geom_defaults("label", list(family = BASE_FAMILY))
 
@@ -267,15 +258,15 @@ legend_in <- function(pos, just = c(0, 0)) {
   else theme(legend.position = pos, legend.justification = just)
 }
 
-## PDF 一律由 SVG 经 rsvg-convert 生成：cairo_pdf 会把每个文本串的字形推进量
-## 量化成不同步长（实测 0.556/0.571/0.615/0.625 并存），导致同一图内字距不均。
-## 先用 svglite 按真实字体度量排版，再转 PDF，推进量恒为 Arial 的 0.556 em。
+## Generate PDF from SVG via rsvg-convert: cairo_pdf quantises glyph advances,
+## producing different step sizes (for example 0.556/0.571/0.615/0.625) and uneven spacing.
+## Layout with svglite using true font metrics, then convert to PDF; advances match Arial 0.556 em.
 save_panel <- function(p, name, w, h) {
   pdf_path <- file.path(OUT_DIR, paste0(name, ".pdf"))
   svg_path <- file.path(OUT_DIR, paste0(name, ".svg"))
   ok <- tryCatch({ ggsave(svg_path, p, width = w, height = h,
                           units = "in", device = svglite::svglite); TRUE },
-                 error = function(e) { message("  SVG 跳过: ", e$message); FALSE })
+                 error = function(e) { message("  SVG skipped: ", e$message); FALSE })
   rsvg <- Sys.which("rsvg-convert")
   converted <- FALSE
   if (ok && nzchar(rsvg)) {
@@ -291,11 +282,11 @@ save_panel <- function(p, name, w, h) {
   if (EXPORT_TIFF)
     ggsave(file.path(OUT_DIR, paste0(name, ".tiff")), p, width = w, height = h,
            units = "in", dpi = 600, compression = "lzw")
-  msg(sprintf("  -> %-24s %.0f x %.0f mm%s", name, w/MM_IN, h/MM_IN, ifelse(ok, "", " (svg失败)")))
+  msg(sprintf("  -> %-24s %.0f x %.0f mm%s", name, w/MM_IN, h/MM_IN, ifelse(ok, "", " (SVG failed)")))
 }
 
 # =============================================================================
-# §3  统计
+# Section 3 - Statistics.
 # =============================================================================
 hedges_g <- function(x, y) {
   x <- x[is.finite(x)]; y <- y[is.finite(y)]
@@ -321,7 +312,7 @@ re_pool <- function(g, se) {
        Q = Q, p = 2*pnorm(-abs(gR/seR)))
 }
 
-## PERMANOVA（优先 vegan::adonis2）
+## PERMANOVA (prefer vegan::adonis2).
 permanova <- function(X, grp) {
   keep <- !is.na(grp)
   X <- X[keep, , drop = FALSE]; grp <- factor(grp[keep])
@@ -338,7 +329,7 @@ permanova <- function(X, grp) {
   list(R2 = NA, p = NA, F = NA)
 }
 
-## 患者层面置换检验
+## Patient-level permutation test.
 perm_test_by_patient <- function(dat, vcol, rcol, idcol, B = N_PERM) {
   dat <- dat[is.finite(dat[[vcol]]) & !is.na(dat[[rcol]]), ]
   obs <- hedges_g(dat[[vcol]][dat[[rcol]] == "R"], dat[[vcol]][dat[[rcol]] == "NR"])[["g"]]

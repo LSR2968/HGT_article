@@ -1,17 +1,10 @@
 ## ============================================================================
 ##  03therapy_meta_Vqi_ggplot.R
-##  与 03therapy_meta_Vqi.R **完全相同的 Meta 分析**，但把森林图从
-##  meta::forest() 改成 ggplot2 风格（点大小=权重、颜色=疾病、红色竖线=合并效应）
+##  Meta-analysis and ggplot2 forest plots for Figure 4.
+##  Statistical settings match 03therapy_meta_Vqi.R; only plotting differs.
+##  Run with: LC_ALL=en_US.UTF-8 Rscript Fig4_render_D_forest.R
+##  Outputs: ggplot_*/ForestPlots_Phylum, ForestPlots_Genus and meta-result RData.
 ##
-##  ⚠ 本文件是**新建**的，不改动 03therapy_meta_Vqi.R
-##  ⚠ 统计部分（metacont 参数、防线 1/2/3、REML→DL 降级）与原脚本逐字保持一致，
-##     只替换出图部分
-##
-##  运行：LC_ALL=en_US.UTF-8 Rscript 03therapy_meta_Vqi_ggplot.R
-##  输出：V2_ggplot/ForestPlots_Phylum/{pair}.pdf|png
-##        V2_ggplot/ForestPlots_Genus/{pair}.pdf|png
-##        V2_ggplot/phylum_MetaRes_therapy.RData（与原脚本同结构的统计表）
-## ============================================================================
 rm(list = ls())
 
 ## Therapy directory is supplied via THERAPY_DIR (no machine-specific default).
@@ -30,10 +23,10 @@ load("./data/splitreads_threshold_therapy.RData")   # final_acc_meta
 load("./data/meta_with_acc_therapy.RData")          # valid_samples
 
 ## ---------------------------------------------------------------------------
-## 方向开关（必须在使用前定义）
-##   原脚本：Experimental = R，Control = NR → SMD = (R − NR)/SD
+## Direction switch (must be defined before use).
+##   Original: Experimental = R, Control = NR -> SMD = (R - NR)/SD.
 ##   TRUE  ：Experimental = NR，Control = R  → SMD = (NR − R)/SD
-##           即原 SMD 的**相反数**；|SMD|、CI 宽度、P 值全部不变
+##   This negates the original SMD; |SMD|, CI width and P are unchanged.
 ## ---------------------------------------------------------------------------
 SWAP_CASE_CONTROL <- TRUE
 
@@ -43,28 +36,28 @@ DIR_CAPTION <- if (SWAP_CASE_CONTROL) {
   "Case = R (experimental), Control = NR. SMD > 0 = enriched in Case (R); SMD < 0 = enriched in Control (NR)"
 }
 
-## ---- 可选开关（环境变量；默认空 = 与原来完全一致）----
-## EXCLUDE_PRJ : 逗号分隔的队列 ID，从分析中剔除（如 "PRJNA505228"）
-## PAIR_ONLY   : 只算/只画指定 pair（如 "Proteobacteria_to_Proteobacteria"），大幅提速
-## OUT_SUFFIX  : 输出目录后缀，避免覆盖原结果
+## ---- Optional environment variables (empty defaults preserve the original behaviour) ----
+## EXCLUDE_PRJ: comma-separated cohort IDs to exclude (for example "PRJNA505228").
+## PAIR_ONLY: compute and plot only the specified pair (for example "Proteobacteria_to_Proteobacteria").
+## OUT_SUFFIX: suffix for the output directory to avoid overwriting results.
 EXCLUDE_PRJ <- Filter(nzchar, strsplit(Sys.getenv("EXCLUDE_PRJ", ""), ",")[[1]])
 PAIR_ONLY   <- Sys.getenv("PAIR_ONLY", "")
 OUT_SUFFIX  <- Sys.getenv("OUT_SUFFIX", "")
-## 参考老师示例图的排版：y 轴只写 ProjectID、按癌种分组排序
+## Layout follows the reference figure: y labels show ProjectID, sorted by cancer type.
 LABEL_MODE       <- Sys.getenv("LABEL_PLAIN", "0")   # "0"/"1"/"dup"
 LABEL_PLAIN      <- LABEL_MODE == "1"
 SORT_BY_DISEASE  <- Sys.getenv("SORT_BY_DISEASE", "0") == "1"
-if (length(EXCLUDE_PRJ)) cat("[排除队列]", paste(EXCLUDE_PRJ, collapse = ", "), "\n")
-if (nzchar(PAIR_ONLY))   cat("[只算 pair]", PAIR_ONLY, "\n")
+if (length(EXCLUDE_PRJ)) cat("[Excluded cohorts]", paste(EXCLUDE_PRJ, collapse = ", "), "\n")
+if (nzchar(PAIR_ONLY))   cat("[Pair only]", PAIR_ONLY, "\n")
 
-## 输出目录：按方向分开放，避免两版混在一起
-OUT <- file.path(BASE, paste0(if (SWAP_CASE_CONTROL) "V2_ggplot_CaseNR" else "V2_ggplot_CaseR",
+## Separate output directories by direction to avoid mixing results.
+OUT <- file.path(BASE, paste0(if (SWAP_CASE_CONTROL) "ggplot_CaseNR" else "ggplot_CaseR",
                               OUT_SUFFIX))
 dir.create(file.path(OUT, "ForestPlots_Phylum"), recursive = TRUE, showWarnings = FALSE)
 dir.create(file.path(OUT, "ForestPlots_Genus"),  recursive = TRUE, showWarnings = FALSE)
 
 ## ---------------------------------------------------------------------------
-## 1. 构建 clean 数据（与 03therapy_meta_Vqi.R 第 26–54 行逻辑一致）
+## 1. Build clean data (same logic as lines 26-54 of 03therapy_meta_Vqi.R).
 ## ---------------------------------------------------------------------------
 build_clean <- function(acc_rds, meta_info) {
   acc <- readRDS(acc_rds)
@@ -100,12 +93,12 @@ cohort_summary <- function(clean) {
 }
 
 ## ---------------------------------------------------------------------------
-## 2. 单个 pair 的 Meta 分析（统计参数与原脚本一致，仅按 SWAP_CASE_CONTROL 交换）
+## 2. Meta-analysis for one pair (same settings as the original; groups swapped when SWAP_CASE_CONTROL is TRUE).
 ## ---------------------------------------------------------------------------
-## 生成 y 轴标签（在 mutate 外算，避免 ave() 在 mutate 里被当成组内序号）
+## Create y-axis labels outside mutate so ave() is not interpreted as a within-group index.
 .make_label <- function(pid, dis) {
   pid <- as.character(pid); dis <- as.character(dis)
-  ## LABEL_PLAIN = "dup"：仅当同一 ProjectID 出现多次时补癌种，其余保持纯 accession
+  ## LABEL_PLAIN = "dup": append cancer type only when a ProjectID appears more than once.
   if (identical(LABEL_MODE, "dup")) {
     n_dup <- ave(seq_along(pid), pid, FUN = length)
     return(ifelse(n_dup > 1, paste0(pid, " (", dis, ")"), pid))
@@ -117,18 +110,18 @@ cohort_summary <- function(clean) {
 }
 
 run_meta <- function(df) {
-  ## 防线 1
+  ## Safeguard 1.
   if (!"n_studies_R" %in% colnames(df) || !"n_studies_NR" %in% colnames(df)) return(NULL)
-  ## 可选：剔除指定队列（在算 SMD 之前，合并效应与 I² 都会随之改变）
+  ## Optional: exclude cohorts before computing SMD; this changes the pooled effect and I2.
   if (length(EXCLUDE_PRJ)) df <- df %>% filter(!ProjectID %in% EXCLUDE_PRJ)
 
-  ## 防线 2
+  ## Safeguard 2.
   df <- df %>%
     filter(!is.na(n_studies_R) & !is.na(n_studies_NR) &
              n_studies_R >= 2 & n_studies_NR >= 2 &
              !is.na(sd_prop_R) & !is.na(sd_prop_NR) &
              (sd_prop_R > 0 | sd_prop_NR > 0)) %>%
-    ## 癌种缩写，与面板 A 的 x 轴标签一致（Melanoma → MEL）
+    ## Cancer-type abbreviations matching panel A (Melanoma -> MEL).
     mutate(Disease = {
       .a <- c(Melanoma = "MEL", GC = "GC", GYN = "GYN", NEN = "NEN",
               NSCLC = "NSCLC", UGB = "UGB", HCC = "HCC")
@@ -136,14 +129,14 @@ run_meta <- function(df) {
       ifelse(.d %in% names(.a), unname(.a[.d]), .d)
     }) %>%
     mutate(StudyLabel = .make_label(ProjectID, Disease)) %>%
-    ## 用 unique() 定水平：LABEL_PLAIN=1 时同一 ProjectID 会带 a/b/c 后缀，仍须唯一
+    ## Use unique() for factor levels: with LABEL_PLAIN=1, repeated ProjectIDs receive a/b/c suffixes.
     mutate(StudyLabel = factor(StudyLabel,
                                levels = unique(StudyLabel[order(Disease, ProjectID)])))
 
-  ## 防线 3
+  ## Safeguard 3.
   if (nrow(df) < 2) return(NULL)
 
-  ## 按开关决定谁做实验组
+  ## Select the experimental group according to the direction switch.
   if (SWAP_CASE_CONTROL) {
     args <- list(n.e = df$n_studies_NR, mean.e = df$mean_prop_NR, sd.e = df$sd_prop_NR,
                  n.c = df$n_studies_R,  mean.c = df$mean_prop_R,  sd.c = df$sd_prop_R)
@@ -163,9 +156,9 @@ run_meta <- function(df) {
 }
 
 ## ---------------------------------------------------------------------------
-## 3. ggplot 森林图（目标样式）
+## 3. ggplot forest plot (target style).
 ## ---------------------------------------------------------------------------
-## 图例键：三段虚线（默认的虚线图案会在键宽处被截断，末端留下一个小点）
+## Legend key: three dashed segments (the default pattern is truncated at the key width and leaves a dot).
 two_dash_key <- function(data, params, size) {
   grid::segmentsGrob(
     x0 = c(0.06, 0.54), x1 = c(0.40, 0.88),
@@ -190,14 +183,14 @@ forest_gg <- function(fit, pair_title, adjp = NA_real_, show_subgroup_note = TRU
     group  = as.character(fit$subgroup)
   ) %>% filter(is.finite(SMD), is.finite(lo), is.finite(hi))
 
-  ## 排序：默认按 SMD 降序；SORT_BY_DISEASE=1 时按癌种分组、组内按 SMD 降序
+  ## Sort by decreasing SMD; with SORT_BY_DISEASE=1, group by cancer type and sort by SMD within groups.
   if (SORT_BY_DISEASE) {
     d <- d %>% arrange(group, desc(SMD))
   } else {
     d <- d %>% arrange(desc(SMD))
   }
-  ## ★ 用独立 .yid 承载每一行：LABEL_PLAIN=1 时 PRJEB49516 会重复出现，
-  ##   若直接 factor(study) 它们会被折叠成同一行
+  ## Use an independent .yid for each row: with LABEL_PLAIN=1, PRJEB49516 can appear multiple times;
+  ## factor(study) would collapse them into one row.
   d <- d %>% mutate(.yid = factor(make.unique(as.character(study)),
                                   levels = rev(make.unique(as.character(study)))))
 
@@ -206,7 +199,7 @@ forest_gg <- function(fit, pair_title, adjp = NA_real_, show_subgroup_note = TRU
               hi  = as.numeric(fit$upper.random),
               p   = as.numeric(fit$pval.random))
 
-  ## 箭头按 0 两侧各占一半来定位（不再用居中排空格的做法）
+  ## Position arrows with equal space on both sides of zero (instead of centred spaces).
   .xr <- range(c(d$lo, d$hi, 0), na.rm = TRUE)
   .xL <- .xr[1] / 2
   .xR <- .xr[2] / 2
@@ -216,17 +209,17 @@ forest_gg <- function(fit, pair_title, adjp = NA_real_, show_subgroup_note = TRU
                  if (is.finite(adjp))
                    sprintf(", FDR = %s", format.pval(adjp, digits = 2, eps = 1e-16)) else "")
 
-  ## 颜色：优先用预设调色板，缺失的疾病补灰色
+  ## Colours: use the preset palette and grey for missing diseases.
   grps <- unique(d$group)
   cols <- PAL[grps]; cols[is.na(cols)] <- "#B4B2A9"; names(cols) <- grps
 
   ggplot(d, aes(x = SMD, y = .yid)) +
-    ## 红色实线 = 0（无效线）。按用户要求**不再画合并效应线** ——
-    ## 合并效应已在副标题里给出（Overall SMD / 95% CI / P）。
-    ## 红色实线 = 0（无效线），不进图例
+    ## Solid red line = 0 (null line). The pooled-effect line is omitted;
+    ## the pooled effect is given in the subtitle (overall SMD / 95% CI / P).
+    ## Solid red line = 0 (null line), excluded from the legend.
     geom_vline(xintercept = 0, colour = "#C0392B", linewidth = 0.7) +
-    ## 灰色虚线 = 合并效应，线本身画在 pooled 处；图例由下方不可见的 hline 提供，
-    ## 这样图例键是「横排三段虚线」，比竖线更易读
+    ## Grey dashed line = pooled effect, drawn at the pooled estimate; the legend uses an invisible hline,
+    ## giving a horizontal three-segment dashed key that is easier to read than a vertical line.
     geom_vline(xintercept = pooled["est"], colour = "grey35",
                linewidth = 0.4, linetype = "22") +
     geom_hline(aes(yintercept = NA_real_, linetype = "Pooled"),
@@ -244,8 +237,8 @@ forest_gg <- function(fit, pair_title, adjp = NA_real_, show_subgroup_note = TRU
                           guide = guide_legend(order = 2)) +
     scale_x_continuous(name = NULL,
                        expand = expansion(mult = c(0.02, 0.02))) +
-    ## 底部不再标注方向箭头（按用户要求整行删除）
-    ## SMD 以 0 刻度居中，并靠近箭头行
+    ## Direction arrows at the bottom are omitted.
+    ## Centre the SMD axis at the zero tick, close to the arrow row.
     annotate("text", x = 0, y = -Inf, vjust = 3.6, hjust = 0.5, size = 9 / .pt,
              colour = "black", label = "SMD") +
     coord_cartesian(clip = "off") +
@@ -269,7 +262,7 @@ forest_gg <- function(fit, pair_title, adjp = NA_real_, show_subgroup_note = TRU
           legend.text = element_text(size = 7))
 }
 
-## 图下方补箭头（用 x 轴标题两行实现）
+## Add arrows below the plot using a two-line x-axis title.
 forest_gg_arrows <- function(p) {
   lab <- if (SWAP_CASE_CONTROL) {
     "Standardized Mean Difference (SMD)\n\u2190Enriched in R                Enriched in NR\u2192"
@@ -280,7 +273,7 @@ forest_gg_arrows <- function(p) {
 }
 
 ## ---------------------------------------------------------------------------
-## 4. 主循环
+## 4. Main loop.
 ## ---------------------------------------------------------------------------
 run_level <- function(acc_rds, level_name, out_subdir, res_file,
                       plot_adjP = 0.05, plot_top = 20, max_plots = 60) {
@@ -289,9 +282,9 @@ run_level <- function(acc_rds, level_name, out_subdir, res_file,
   smd_list <- cohort_summary(clean)
   pairs <- names(smd_list)
   if (nzchar(PAIR_ONLY)) pairs <- intersect(pairs, PAIR_ONLY)
-  cat("待分析配对数:", length(pairs), "\n")
+  cat("Pairs to analyse:", length(pairs), "\n")
 
-  ## --- 第一遍：只算统计量，不出图（21425 个属水平 pair 全出图会跑不完）---
+  ## --- First pass: compute statistics only (plotting all 21,425 genus pairs is infeasible) ---
   out_list <- list()
   fits <- list()
   for (pair in pairs) {
@@ -305,20 +298,20 @@ run_level <- function(acc_rds, level_name, out_subdir, res_file,
   }
   res <- bind_rows(out_list) %>% arrange(P_val) %>% mutate(adjP = p.adjust(P_val, method = "BH"))
   save(res, file = file.path(OUT, paste0(sub("\\.RData$", "", res_file), OUT_SUFFIX, ".RData")))
-  cat("Meta 完成:", nrow(res), "个 pair\n")
+  cat("Meta complete:", nrow(res), "pairs\n")
 
-  ## --- 第二遍：只给筛选出的 pair 出图 ---
+  ## --- Second pass: plot only the selected pairs ---
   sel <- res %>% filter(adjP < plot_adjP | row_number() <= plot_top) %>%
     arrange(P_val) %>% slice_head(n = max_plots)
-  cat("出图配对数:", nrow(sel), "（FDR <", plot_adjP, "或 P 值前", plot_top, "，上限", max_plots, "）\n")
+  cat("Pairs to plot:", nrow(sel), "(FDR <", plot_adjP, "or top", plot_top, "by P; limit", max_plots, ")\n")
 
   for (i in seq_len(nrow(sel))) {
     pair <- sel$tax_pair[i]
     fit <- fits[[pair]]
     p <- forest_gg(fit, pair, adjp = sel$adjP[i])
-    h <- max(3.2, 1.4 + 0.24 * fit$k) * (79.9 / 88)   # 按落位宽度等比缩放
+    h <- max(3.2, 1.4 + 0.24 * fit$k) * (79.9 / 88)   # Scale proportionally to the assembly width.
     fn <- gsub("/", "_", pair)
-    ## PDF 走 SVG→rsvg-convert，避免 cairo 的字形推进量量化
+    ## Convert SVG to PDF with rsvg-convert to avoid cairo glyph-advance quantisation.
     svg_f <- file.path(OUT, out_subdir, paste0(fn, ".svg"))
     pdf_f <- file.path(OUT, out_subdir, paste0(fn, ".pdf"))
     svg_ok <- tryCatch({ ggsave(svg_f, p, width = 79.9/25.4, height = h,
@@ -335,7 +328,7 @@ run_level <- function(acc_rds, level_name, out_subdir, res_file,
     ggsave(file.path(OUT, out_subdir, paste0(fn, ".png")), p,
            width = 79.9/25.4, height = h, dpi = 300)
   }
-  ## 与其它面板一致：渲染后统一字距（svglite 的 textLength 会被 rsvg 重分配）
+  ## Normalise spacing after rendering, as for the other panels (rsvg redistributes svglite textLength).
   nrm <- file.path(if (exists(".this_dir")) .this_dir else getwd(),
                    "tools", "Fig4_normalize_spacing.py")
   if (file.exists(nrm) && nzchar(Sys.which("python3"))) {
@@ -343,25 +336,25 @@ run_level <- function(acc_rds, level_name, out_subdir, res_file,
     if (length(pdfs))
       system2(Sys.which("python3"), c(nrm, shQuote(pdfs)), stdout = FALSE, stderr = FALSE)
   }
-  cat("已出图:", nrow(sel), "张\n")
+  cat("Plots written:", nrow(sel), "\n")
   invisible(res)
 }
 
-## 选择要跑哪个层级（"phylum" / "genus"）。属水平有 21425 个配对，
-## 全部跑 metacont 会非常慢（实测会被超时杀掉），建议按需分开跑。
+## Select the level to run ("phylum" / "genus"). There are 21,425 genus pairs;
+## Running metacont for all genus pairs is slow and may time out; run levels separately as needed.
 RUN_LEVELS <- c("phylum")
 
 if ("phylum" %in% RUN_LEVELS)
-  res_phylum <- run_level("./data/all_acc_PhylumV2.rds", "门水平 Phylum",
+  res_phylum <- run_level("./data/all_acc_Phylum.rds", "Phylum",
                           "ForestPlots_Phylum", "phylum_MetaRes_therapy_ggplot.RData")
 
 if ("genus" %in% RUN_LEVELS)
-  res_genus <- run_level("./data/all_acc_GenusV2.rds", "属水平 Genus",
+  res_genus <- run_level("./data/all_acc_Genus.rds", "Genus",
                          "ForestPlots_Genus", "genus_MetaRes_therapy_ggplot.RData",
                          plot_adjP = 0.05, plot_top = 20, max_plots = 40)
 
 if (exists("res_phylum")) {
-  cat("\n=== 门水平结果（前 10）===\n")
+  cat("\n=== Phylum-level results (first 10) ===\n")
   print(as.data.frame(head(res_phylum, 10)), digits = 4, row.names = FALSE)
 }
-cat("\n输出目录:", OUT, "\n")
+cat("\nOutput directory:", OUT, "\n")

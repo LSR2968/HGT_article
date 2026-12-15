@@ -1,15 +1,15 @@
 ## =============================================================================
-## Fig4_F_dumbbell_v4.R —— 基于 Fig4_F_dumbbell_V4layout.pdf 这一版的修改版
-##   · 基底：Fig4_render_V6.R 里的 render_panel_F_v4（无大标题、16 行、
-##     "Detected pairs (n = 83)"、点 size 1.45、括号 + P = 0.031）
-##   · 本次改动：
-##       1) 子箱线图补纵轴标题（原 y = NULL）
-##       2) 纵轴范围由 0–0.0202 收到 -0.003–0.005（刻度 0/0.0025/0.005），
-##          提升主体可读性；超上限的 1 个点（Escherichia→Escherichia）
-##          用顶部三角 + "0.013" 标注，数据与统计不剔除
-##       3) 括号改为「面板内左上 P 文本 + 右上截断点标记」——
-##          轴截断后括号无法画在数据最高点之上，P 值信息保留
-##   · 输出：Fig4_F_dumbbell_v4.pdf/.svg（94.8 × 85.2 mm，拼版槽位）
+## Panel F dumbbell plot.
+##   Based on the original render_panel_F layout (no main title, 16 rows,
+##   "Detected pairs (n = 83)", point size 1.45, and P = 0.031).
+##   Changes:
+##     1) Add a y-axis title to the inset boxplot.
+##     2) Restrict the y range to -0.003 to 0.005 (ticks 0/0.0025/0.005),
+##        improving readability; the single point above the limit (Escherichia-Escherichia)
+##        is marked with a top triangle and "0.013"; the datum is retained in all statistics.
+##     3) Replace brackets with a P label at the upper left and a truncation marker at the upper right,
+##        because brackets cannot be drawn above the highest point after truncating the axis.
+##   Output: Fig4_F_dumbbell.pdf/.svg (94.8 x 85.2 mm, assembly slot).
 ## =============================================================================
 .arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
 .this_dir <- if (length(.arg)) dirname(normalizePath(sub("^--file=", "", .arg[1]))) else getwd()
@@ -17,10 +17,10 @@ if (!nzchar(Sys.getenv("FIG4_WD")))  Sys.setenv(FIG4_WD  = dirname(.this_dir))
 if (!nzchar(Sys.getenv("FIG4_OUT"))) Sys.setenv(FIG4_OUT = .this_dir)
 source(file.path(.this_dir, "Fig4_panel_F_data.R"))   ## build_F_data / COL_F / THEME / save_panel
 
-render_panel_F_v4b <- function(save = TRUE) {
+render_panel_F <- function(save = TRUE) {
   res <- tryCatch(build_F_data(), error = function(e) { warning(e); NULL })
   if (is.null(res)) return(invisible(NULL))
-  if (save) write.csv(res$stats, file.path(OUT_DIR, "Fig4_F_pair_delta_v18.csv"),
+  if (save) write.csv(res$stats, file.path(OUT_DIR, "Fig4_F_pair_delta.csv"),
                       row.names = FALSE)
   stats_pair <- res$stats
   testable <- stats_pair %>% filter(!is.na(p_interaction))
@@ -38,14 +38,14 @@ render_panel_F_v4b <- function(save = TRUE) {
   w_pair <- suppressWarnings(wilcox.test(
     testable$mean_delta_R, testable$mean_delta_NR, paired = TRUE)$p.value)
 
-  ## 纵轴：主体范围 -0.003 ~ 0.005；仅 E. coli→E. coli（0.0134）超上限
+  ## Y axis: main range -0.003 to 0.005; only E. coli-E. coli (0.0134) exceeds the limit.
   y_hi   <- 0.005
   y_lo   <- -0.003
-  y_mark <- y_hi * 0.96            # 三角标记高度（紧贴上限内侧）
-  y_lab  <- y_hi * 0.955           # "0.013" 文本高度
-  y_ptxt <- y_hi * 0.845           # P 文本高度（避开顶部标记）
+  y_mark <- y_hi * 0.96            # Triangle marker height, just inside the upper limit.
+  y_lab  <- y_hi * 0.955           # Height of the "0.013" label.
+  y_ptxt <- y_hi * 0.845           # P-label height, clear of the top marker.
 
-  ## 五数概括（须线不穿箱）
+  ## Five-number summary (whiskers do not cross the box).
   bx5 <- box %>% group_by(Response) %>% group_modify(~{
     box5(.x$md)
   }) %>% ungroup() %>% mutate(xn = as.numeric(Response))
@@ -72,14 +72,14 @@ render_panel_F_v4b <- function(save = TRUE) {
     scale_y_continuous(breaks = c(0, 0.0025, 0.005),
                        labels = c("0", "0.0025", "0.005")) +
     coord_cartesian(ylim = c(y_lo, y_hi), expand = FALSE, clip = "off") +
-    ## P 值：面板内左上
-    ## 超上限的数据点：顶部三角 + 数值
+    ## P value: upper left inside the panel.
+    ## Value above the limit: top triangle plus numeric label.
     annotate("point", x = 1, y = 0.00432, shape = 17, size = 0.75,
              colour = "grey45") +
     annotate("text", x = 1.10, y = 0.00426, label = "0.013", hjust = 0,
              size = tsize(BASE_SIZE - 2.6), colour = "grey45") +
-    ## 纵轴截断：先用白线抹掉一小段左轴脊，再在缺口处画两道斜杠。
-    ## （inset 的 viewport 会裁剪面板外的元素，斜杠只能画在面板内侧）
+    ## Axis break: erase a short segment of the left spine with a white line, then draw two slashes.
+    ## The inset viewport clips elements outside the panel, so the slashes must be drawn inside.
     annotate("segment", x = 0.25, xend = 0.25, y = 0.00416, yend = 0.00496,
              colour = "white", linewidth = 0.9) +
     annotate("segment", x = 0.25, xend = 0.405, y = 0.00424, yend = 0.00450,
@@ -92,7 +92,7 @@ render_panel_F_v4b <- function(save = TRUE) {
     theme_minimal(base_size = BASE_SIZE, base_family = BASE_FAMILY) +
     theme(panel.background = element_rect(fill = "white", colour = "grey75",
                                           linewidth = 0.3),
-          plot.background  = element_blank(),   # 透明：不再遮挡哑铃图上的点
+          plot.background  = element_blank(),   # Transparent: do not cover dumbbell points.
           panel.grid = element_blank(),
           axis.text  = element_text(size = BASE_SIZE - 1.9, colour = "grey15"),
           axis.title.x = element_blank(),
@@ -122,7 +122,7 @@ render_panel_F_v4b <- function(save = TRUE) {
                   axis.title.x = element_text(size = BASE_SIZE - 0.5),
                   plot.margin = margin(2, 4, 2, 4))
 
-  ## 小图左边界由 0.30 放宽到 0.265，给纵轴标题让位
+  ## Widen the inset left boundary from 0.30 to 0.265 to make room for the y-axis title.
   p <- p_dumb + patchwork::inset_element(
       p_box, left = 0.33, bottom = 0.16, right = 0.995, top = 0.66)
   p <- p & theme(legend.position = "top", legend.direction = "horizontal",
@@ -130,14 +130,14 @@ render_panel_F_v4b <- function(save = TRUE) {
                  legend.title = element_text(size = BASE_SIZE),
                  legend.text  = element_text(size = BASE_SIZE),
                  legend.margin = margin(0, 0, 1, 0))
-  ## 左上文字：字号与内嵌图纵轴标题一致（BASE_SIZE - 2），位置在内嵌图左缘正上方、
-  ## 与顶部图例同高（图例已靠右，左侧留出空位）
+  ## Upper-left text: same size as the inset y-axis title (BASE_SIZE - 2), just above the inset left edge,
+  ## aligned with the top legend (the legend is right-aligned, leaving space on the left).
   p <- cowplot::ggdraw(patchwork::patchworkGrob(p)) +
     cowplot::draw_label("Top 20 evaluable pairs", x = 0.084, y = 0.972, hjust = 0,
                         size = BASE_SIZE, fontfamily = BASE_FAMILY,
                         colour = "grey15")
-  if (!is.null(p) && save) save_panel(p, "Fig4_F_dumbbell_v27", 94.8 * MM_IN, 85.2 * MM_IN)
+  if (!is.null(p) && save) save_panel(p, "Fig4_F_dumbbell", 94.8 * MM_IN, 85.2 * MM_IN)
   invisible(p)
 }
 
-if (sys.nframe() == 0) render_panel_F_v4b()
+if (sys.nframe() == 0) render_panel_F()

@@ -1,23 +1,23 @@
 #!/usr/bin/env Rscript
 # =============================================================================
-# tools/Fig4_build_ICI_suffixC.R —— 路线 B：ICI 侧用「带 GTDB 后缀」的属对重跑 meta
+# tools/Fig4_build_ICI_suffixC.R -- re-run ICI meta-analysis with GTDB-suffixed genus pairs.
 #
-#   与路线 A（tools/build_CC_newC.R，把 CC 侧去后缀去凑 ICI）相反：
-#   本脚本让 ICI 侧回到 GTDB 原生命名，与 Table S5 的 973 对精确对齐，
-#   不需要剥后缀、不产生「多属并一属」的冲突。
+#   Unlike the suffix-stripping approach, this script keeps GTDB-native genus names on both sides.
+#   It aligns the ICI side exactly with the 973 pairs in Table S5,
+#   without stripping suffixes or merging multiple genera into one.
 #
-#   输入 ① S5：TableS5_Case_genus_meta（973 对，A&B，带 _A/_B 后缀）
-#   输入 ② ICI 属对计数矩阵：data/261013/2_Genus_freq_raw.csv（667 样本 × 24,347 对，保留后缀）
-#   输入 ③ 样本元数据：data/meta_with_acc_therapy.RData（valid_samples）
+#   Input 1: TableS5_Case_genus_meta (973 pairs, A&B, with _A/_B suffixes).
+#   Input 2: data/261013/2_Genus_freq_raw.csv (667 samples x 24,347 pairs, suffixes retained).
+#   Input 3: data/meta_with_acc_therapy.RData (valid_samples).
 #
-#   统计口径与 03therapy_meta_Vqi_ggplot.R 完全一致：
-#     proportion = 该属对计数 / 该样本全部属对计数
-#     队列单元 = ProjectID × Disease；每单元每组 n≥2 才纳入
+#   Statistical settings match 03therapy_meta_Vqi_ggplot.R:
+#     proportion = pair count / total pair count in the sample.
+#     cohort unit = ProjectID x Disease; each group needs n >= 2.
 #     metacont(sm="SMD", method.smd="Hedges", common=FALSE, random=TRUE,
-#              method.tau=REML→DL 降级, method.random.ci="HK")
-#     方向约定 n.e = R、n.c = NR（与 C 面板 ICI_SMD>0 ⇒ R 更高 一致）
+#              method.tau = REML with DL fallback, method.random.ci = "HK")
+#     direction: n.e = R, n.c = NR (ICI_SMD > 0 means higher in R, as used in panel C).
 #
-#   输出：timeseries3/data/ts3_CC_vs_ICI_genus_shared_newCC_published.csv
+#   Output: timeseries3/data/ts3_CC_vs_ICI_genus_shared_newCC_published.csv.
 # =============================================================================
 suppressPackageStartupMessages({
   library(dplyr); library(tidyr); library(readr); library(readxl); library(meta)
@@ -26,39 +26,39 @@ suppressPackageStartupMessages({
 WD   <- Sys.getenv("HGT_ROOT", ".")
 TH   <- file.path(WD, "code/hgt/therapy")
 XLSX <- Sys.getenv("HGT_SUPPLEMENTARY_XLSX",
-                   file.path(WD, "文章投稿/hgt投稿/SupplementaryTables_v261126.xlsx"))
+                   file.path(WD, "manuscript/SupplementaryTables.xlsx"))
 MAT  <- file.path(TH, "data/261013/2_Genus_freq_raw.csv")
 META <- file.path(TH, "data/meta_with_acc_therapy.RData")
 OUT  <- file.path(TH, "timeseries3/data")
 
-## ---- 1. S5：新版 CC 属对 ----
-## 矩阵与 S5 同用 "A&B" 命名（GTDB 后缀保留），因此直接沿用，不做分隔符转换
+## ---- 1. Table S5: updated case-control pairs ----
+## The matrix and S5 both use "A&B" names with GTDB suffixes, so no separator conversion is needed.
 cc <- read_excel(XLSX, sheet = "TableS5_Case_genus_meta") %>%
   transmute(key = tax_pair,                       # "Blautia_A&TF01-11"
-            tax_pair = gsub("&", "_to_", tax_pair),  # 仅用于出表显示
+            tax_pair = gsub("&", "_to_", tax_pair),  # Display format only.
             CC_SMD = SMD, CC_P = P_val, CC_adjP = FDR)
 
-## ---- 2. 矩阵表头，取出需要保留的列 ----
+## ---- 2. Read matrix headers and keep the required columns ----
 hdr <- names(read_csv(MAT, n_max = 0, show_col_types = FALSE))
 need <- intersect(cc$key, hdr)
-cat(sprintf("S5 %d 对 | 矩阵 %d 对 | 精确同名命中 %d 对（%.1f%%）\n",
+cat(sprintf("S5 %d pairs | matrix %d pairs | exact name matches %d (%.1f%%)\n",
             nrow(cc), length(hdr) - 1, length(need), 100 * length(need) / nrow(cc)))
 
-## ---- 3. 读入矩阵（全列，用于计算每样本总数），再裁剪 ----
-cat("读取属对矩阵 ...\n")
+## ---- 3. Read the full matrix to compute sample totals, then subset ----
+cat("Reading pair matrix ...\n")
 mat <- read_csv(MAT, show_col_types = FALSE,
                 col_types = cols(TargetID = col_character(), .default = col_double()))
 tot <- rowSums(as.matrix(mat[, -1]))
 mat <- mat[, c("TargetID", need)]
-cat(sprintf("  矩阵 %d 样本 × %d 属对；每样本总计数中位数 %.0f\n",
+cat(sprintf("  Matrix %d samples x %d pairs; median total count per sample %.0f\n",
             nrow(mat), ncol(mat) - 1, median(tot)))
 
-## ---- 4. 比例 = 计数 / 该样本全部属对计数 ----
+## ---- 4. Proportion = count / total pair count per sample ----
 prop <- mat %>% mutate(total = tot, .after = TargetID) %>%
   filter(total > 0) %>%
   mutate(across(-c(TargetID, total), ~ .x / total))
 
-## ---- 5. 元数据与分组 ----
+## ---- 5. Metadata and grouping ----
 e <- new.env(); load(META, envir = e)
 vs <- e$valid_samples %>%
   transmute(TargetID = RunID, ProjectID, Disease, Group2 = ifelse(Response == "R", "R", "NR"))
@@ -68,11 +68,11 @@ long <- prop %>%
   inner_join(vs, by = "TargetID") %>%
   pivot_longer(-c(TargetID, ProjectID, Disease, Group2),
                names_to = "key", values_to = "proportion")
-cat(sprintf("  长表 %d 行 | 样本 %d | 队列单元 %d\n",
+cat(sprintf("  Long table %d rows | samples %d | cohort units %d\n",
             nrow(long), n_distinct(long$TargetID),
             n_distinct(paste(long$ProjectID, long$Disease))))
 
-## ---- 6. 队列级汇总 + metacont ----
+## ---- 6. Cohort-level summary and metacont ----
 cohort <- long %>%
   group_by(key, ProjectID, Disease, Group2) %>%
   summarise(n = n(), m = mean(proportion), s = sd(proportion), .groups = "drop") %>%
@@ -98,7 +98,7 @@ fit_one <- function(df) {
          k = f$k, I2 = as.numeric(f$I2))
 }
 
-cat("逐属对 metacont（约 ", nrow(cc), " 对）...\n", sep = "")
+cat("Running metacont for each pair (about ", nrow(cc), " pairs)...\n", sep = "")
 splits <- split(cohort, cohort$key)
 res <- lapply(seq_along(splits), function(i) {
   if (i %% 200 == 0) cat(sprintf("  %d / %d\n", i, length(splits)))
@@ -107,7 +107,7 @@ res <- lapply(seq_along(splits), function(i) {
   bind_cols(tibble(key = names(splits)[i]), out)
 }) %>% bind_rows()
 
-## ---- 7. 合并两侧结果 ----
+## ---- 7. Merge case-control and ICI results ----
 shared <- cc %>%
   inner_join(res %>% rename(ICI_SMD = SMD, ICI_P = P, ICI_lo = lo, ICI_hi = hi,
                             ICI_k = k, ICI_I2 = I2),
@@ -118,10 +118,10 @@ shared <- cc %>%
                       (CC_dir == "CTRL" & ICI_dir == "R"))
 
 write.csv(shared, file.path(OUT, "ts3_CC_vs_ICI_genus_shared_newCC_published.csv"), row.names = FALSE)
-cat(sprintf("\n写出已发表 C 面板共享表：%d 行 → %s\n", nrow(shared),
+cat(sprintf("\nWriting published panel C shared table: %d rows -> %s\n", nrow(shared),
             file.path(OUT, "ts3_CC_vs_ICI_genus_shared_newCC_published.csv")))
 
-## ---- 8. 2×2 与卡方 ----
+## ---- 8. 2x2 table and chi-square test ----
 s <- shared %>% filter(CC_P < 0.05, is.finite(CC_SMD), is.finite(ICI_SMD))
 tb <- table(factor(ifelse(s$CC_SMD > 0, "case", "control"), levels = c("case", "control")),
             factor(ifelse(s$ICI_SMD < 0, "NR", "R"), levels = c("NR", "R")))
@@ -132,5 +132,5 @@ cat(sprintf("2×2：n=%d（case %d / ctrl %d）| case NR %.1f%% | ctrl NR %.1f%%
             sum(tb), a + b, c2 + d, 100 * a / (a + b), 100 * c2 / (c2 + d)))
 cat(sprintf("      chi2(Yates) P = %.2e | Fisher P = %.2e | OR = %.2f\n",
             chi$p.value, fish$p.value, unname(fish$estimate)))
-cat(sprintf("ICI 侧：%d 对可算 meta（占 S5 的 %.1f%%），k 中位 %d\n",
+cat(sprintf("ICI side: %d pairs with a meta-estimate (%.1f%% of S5), median k %d\n",
             nrow(shared), 100 * nrow(shared) / nrow(cc), median(shared$ICI_k)))

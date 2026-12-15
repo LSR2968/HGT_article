@@ -5,13 +5,13 @@ if (!nzchar(Sys.getenv("FIG4_OUT"))) Sys.setenv(FIG4_OUT = .this_dir)
 source(file.path(.this_dir, "Fig4_common_shared.R"))
 
 ## =============================================================================
-## 数据与绘图：与 10_fig_L8b_only.R 完全同口径（用户原图的生成脚本）
-##   输入：data_longi/{genus_phylum_map.tsv, all_acc_Genus_longi.rds,
+## Data and plotting follow the original 10_fig_L8b_only.R script.
+##   Inputs: data_longi/{genus_phylum_map.tsv, all_acc_Genus_longi.rds,
 ##                    all_results_clean_Phylum_longi.rds}
-##   零值补全（expand_grid + replace_na），分母 = 该样本全部属对计数之和
-##   Δ = 末次治疗后 − 基线（每患者×每属对）
-##   挑选 = diff(mean_delta_NR − mean_delta_R) 降序前 16 对（与原图一致，
-##          因此全部 NR 点在 R 点右侧——原图 caption 亦注明此为构造使然）
+##   Complete zero values with expand_grid + replace_na; the denominator is the total pair count per sample.
+##   Delta = last post-treatment value - baseline (per patient and pair).
+##   Select the top 16 pairs by decreasing diff(mean_delta_NR - mean_delta_R), as in the original figure;
+##   this places all NR points to the right of R points, as noted in the original caption.
 ## =============================================================================
 DATDIR_F <- file.path(WORKDIR, "longi_ici_20260917/data_longi")
 
@@ -66,7 +66,7 @@ build_F_data <- function() {
   list(delta = delta_pair, stats = stats_pair)
 }
 
-## ---- 配色：与 Fig 5d 统一（NR 蓝 #0072B2 / R 橙 #E69F00）----
+## ---- Colours match Fig 5d (NR blue #0072B2 / R orange #E69F00) ----
 COL_F <- c(NR = "#0072B2", R = "#E69F00")
 
 plot_panel_F <- function(stats_pair) {
@@ -78,7 +78,7 @@ plot_panel_F <- function(stats_pair) {
     slice_head(n = 16) %>%
     mutate(lab = forcats::fct_reorder(gsub("_to_", " \u2192 ", tax_pair), diff))
 
-  ## 叠放小图：全部可测属对的 R/NR Δ 分布 + 符号检验 / 配对 Wilcoxon
+  ## Inset: R/NR delta distributions for all evaluable pairs, with sign test / paired Wilcoxon test.
   box <- testable %>% select(pair = tax_pair, R = mean_delta_R, NR = mean_delta_NR) %>%
     pivot_longer(c(R, NR), names_to = "Response", values_to = "md") %>%
     mutate(Response = factor(Response, levels = c("R", "NR")))
@@ -112,7 +112,7 @@ plot_panel_F <- function(stats_pair) {
                                     colour = "grey15"),
           plot.margin = margin(2, 4, 2, 4))
 
-  ## ---- 主图：哑铃（Top-16，按 diff 降序，全部 NR 在右）----
+  ## ---- Main panel: dumbbell plot (top 16 by decreasing diff, all NR on the right) ----
   p_dumb <- ggplot(top_pair, aes(y = lab)) +
     geom_vline(xintercept = 0, linewidth = 0.3, colour = "grey65", linetype = "22") +
     geom_segment(aes(x = mean_delta_R, xend = mean_delta_NR, yend = lab),
@@ -126,7 +126,7 @@ plot_panel_F <- function(stats_pair) {
     labs(y = NULL) +
     THEME + theme(axis.text.y = element_text(size = BASE_SIZE - 1))
 
-  ## ---- 叠放：箱线图进右下空白区 ----
+  ## ---- Inset: boxplots in the lower-right empty area ----
   p_dumb + patchwork::inset_element(
       p_box, left = 0.40, bottom = 0.10, right = 0.99, top = 0.72)
 }
@@ -150,5 +150,5 @@ render_panel_F <- function(save = TRUE) {
   invisible(p)
 }
 
-## 直接运行本文件时才出图；被 Fig4_assembly.R source 时只定义函数
+## Render only when this file is run directly; sourcing it only defines functions.
 if (sys.nframe() == 0) render_panel_F()

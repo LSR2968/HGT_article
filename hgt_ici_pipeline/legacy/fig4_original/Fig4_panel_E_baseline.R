@@ -5,12 +5,12 @@ if (!nzchar(Sys.getenv("FIG4_OUT"))) Sys.setenv(FIG4_OUT = .this_dir)
 source(file.path(.this_dir, "Fig4_common_shared.R"))
 
 # =============================================================================
-# §7  面板 E —— 基线 P-P（genus 水平）
+# Section 7 - Panel E: baseline P-P frequency (genus level)
 # =============================================================================
-## 按 E_SCOPE 取面板 E 的逐样本值
+## Select per-sample values for panel E according to E_SCOPE.
 pp_for_scope <- function(mat_pp, md, scope = E_SCOPE) {
   if (scope == "all_baseline" || !file.exists(PERSAMPLE_G)) {
-    if (scope != "all_baseline") message("!! 缺 persample 文件，回退到 all_baseline")
+    if (scope != "all_baseline") message("!! Per-sample file missing; falling back to all_baseline.")
     return(pp_burden(mat_pp, md))
   }
   ps <- read.csv(PERSAMPLE_G, stringsAsFactors = FALSE) %>% as_tibble()
@@ -20,8 +20,8 @@ pp_for_scope <- function(mat_pp, md, scope = E_SCOPE) {
     longi_baseline  = ps %>% filter(is_baseline),
     paired_baseline = paired %>% filter(is_baseline),
     paired_all      = paired,
-    stop("未知 E_SCOPE: ", scope))
-  msg(sprintf("面板 E 口径 = %s -> %d 样本", scope, nrow(sel)))
+    stop("Unknown E_SCOPE: ", scope))
+  msg(sprintf("Panel E scope = %s -> %d samples", scope, nrow(sel)))
   sel %>% transmute(.id = as.character(RunID), .prj = ProjectID, .dis = Disease,
                     .R = recode(toupper(trimws(Group2)), "R" = "R", "NR" = "NR",
                                 .default = NA_character_),
@@ -34,32 +34,32 @@ pp_burden <- function(mat_pp, md) {
 
 plot_panel_E <- function(pp) {
   d <- pp %>% filter(!is.na(.R))
-  if (nrow(d) < 10) die("面板 E：样本不足 (", nrow(d), ")")
-  ## 组顺序统一为「先 NR 再 R」
+  if (nrow(d) < 10) die("Panel E: too few samples (", nrow(d), ")")
+  ## Use NR before R.
   d$.R <- factor(d$.R, levels = c("NR", "R"))
   s  <- hedges_g(d$pp[d$.R == "R"], d$pp[d$.R == "NR"])
   pt <- tryCatch(wilcox.test(pp ~ .R, data = d)$p.value, error = function(e) NA)
-  ## 标注只保留 P 与效应量 g；n 与方向约定 (R vs NR) 放图注，不占图面
-  ## g 与 P 都在线性尺度上计算（Wilcoxon 为秩检验，对单调变换不变）
+  ## Show only P and the effect size g; put n and the direction convention in the caption.
+  ## Compute g and P on the linear scale (the Wilcoxon rank test is invariant to monotone transforms).
   lab <- sprintf("P = %s",
                  ifelse(is.na(pt), "n.a.", format.pval(pt, digits = 2, eps = 1e-3)))
 
-  ## y 轴用 log10(pp + 1e-4)：24.3% 样本为精确 0，必须加 offset；
-  ## 1e-4 < 最小非零值 1.85e-4，故非零值不会与零值行重叠
+  ## Use log10(pp + 1e-4) on the y axis because 24.3% of samples are exactly zero;
+  ## the 1e-4 offset is below the smallest non-zero value (1.85e-4), so zero and non-zero values do not overlap.
   OFFSET <- 1e-4
   d$y <- log10(d$pp + OFFSET)
-  ## 方案 A：去掉伪 0 刻度，只保留真正的 log 刻度；
-  ## 零值样本仍显示在 -4 处（面板最底部点带），由图注说明
+  ## Option A: remove the artificial zero tick and keep only true log ticks;
+  ## zero values remain at -4 (the bottom row of points) and are explained in the caption.
   ybrk <- c(-3, -2, -1)
   ylab <- c("0.001", "0.01", "0.1")
 
-  ## 五数概括：须线只画「须端 → 箱体边缘」两段，避免竖线穿过箱体
+  ## Five-number summary: draw whiskers from the cap to the box edge so the line does not cross the box.
   bx <- d %>% group_by(.R) %>% group_modify(~{
     box5(.x$y)
   }) %>% ungroup()
 
   ggplot(d, aes(.R, y, fill = .R, colour = .R)) +
-    ## 须线分两段：body 宽 0（无端帽）+ 两端单独画帽，保证竖线不穿箱
+    ## Draw whiskers in two parts: a zero-width body plus separate caps, so the line does not cross the box.
     geom_linerange(data = bx, aes(x = .R, ymin = lo, ymax = q1, colour = .R),
                    linewidth = 0.4, inherit.aes = FALSE) +
     geom_linerange(data = bx, aes(x = .R, ymin = q3, ymax = hi, colour = .R),
@@ -73,9 +73,9 @@ plot_panel_E <- function(pp) {
     stat_summary(aes(colour = .R), fun = median, fun.min = median, fun.max = median,
                  geom = "errorbar", width = 0.52, linewidth = 0.5,
                  show.legend = FALSE) +
-    ## 逐样本散点已取消：该面板每组 353 / 314 例，且 162 例零值（24.3%）
-    ## 已体现在箱体下沿 / 下须（R 组 Q1 恰好落在零值处），无需再叠加散点
-    ## 标注放进面板内部右上角（该区域无数据点），不再用 subtitle 串出图外
+    ## Individual points are omitted: the groups contain 353 / 314 samples, including 162 zeros (24.3%),
+    ## which are already reflected in the lower box and whisker (the R-group Q1 is exactly zero).
+    ## Place the annotation inside the upper-right corner (no data there) instead of using a subtitle outside the panel.
     annotate("text", x = 1.5, y = Inf, hjust = 0.5, vjust = 1.6, label = lab,
              size = tsize(BASE_SIZE), colour = "grey15") +
     scale_fill_manual(values = PAL_RESP, guide = "none") +
@@ -101,5 +101,5 @@ render_panel_E <- function(md = read_meta(), save = TRUE) {
   invisible(p)
 }
 
-## 直接运行本文件时才出图；被 Fig4_assembly.R source 时只定义函数
+## Render only when this file is run directly; sourcing it only defines functions.
 if (sys.nframe() == 0) render_panel_E()

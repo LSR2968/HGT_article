@@ -2,20 +2,20 @@
 # =============================================================================
 # Fig4_render_B.R
 # -----------------------------------------------------------------------------
-# V10 重渲染 B、E、F 三个面板：
-#   B —— 去掉面板内三档明度（点/椭圆/centroid 同色号，点 alpha = FILL_ALPHA）、补图例
-#   E —— 纵轴标题去掉 "(log10 scale)"
-#   F —— 属对名用连字符、内嵌图标题改 "All evaluable pairs (n = 83)"、
-#        超上限点改灰色 + 轴断符号、纵轴标题注明 genus pairs、图例移到顶部
+# Re-render panels B, E and F with unified styling:
+#   B - use one colour for points, ellipses and centroids; add a legend.
+#   E - remove "(log10 scale)" from the y-axis title.
+#   F - use hyphens in pair names and set the inset title to "All evaluable pairs (n = 83)";
+#       mark values above the limit in grey, add an axis break, and move the legend to the top.
 #
-# 统一规则（写进图注）：每格样本量 ≥ 20 的箱线只画箱体；
-#   每格 2–6 例的 G 仍保留散点（箱线在个位数样本下无法独立成立）。
-#   E：353 / 314 例；162 例零值（24.3%）已由箱体下沿与下须体现。
-#   F 小图：83 对，属摘要性小图。
+# Boxplots with at least 20 samples per group are drawn without individual points;
+# panel G keeps individual points because each time point has only 2-6 samples.
+#   E: 353 / 314 samples; 162 zero values (24.3%) are reflected in the lower box and whisker.
+#   The F inset summarizes 83 pairs.
 #
-# 输出（版本号递进，不覆盖 V5 / v19）：
-#   Fig4_E_baseline_PP_V6.pdf   52.20 × 98.70 mm
-#   Fig4_F_dumbbell_v20.pdf     93.25 × 85.15 mm
+# Output files:
+#   Fig4_E_baseline.pdf   52.20 x 98.70 mm
+#   Fig4_F_dumbbell.pdf     93.25 x 85.15 mm
 # =============================================================================
 .arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
 .this_dir <- if (length(.arg)) dirname(normalizePath(sub("^--file=", "", .arg[1]))) else getwd()
@@ -31,12 +31,12 @@ SLOTS <- list(B = c(w = 89.55, h = 85.15))
 RENDER <- list(
   B = function() render_panel_B(save = FALSE)
 )
-OUTNAME <- c(B = "Fig4_B_PCoA_V10")
+OUTNAME <- c(B = "Fig4_B_PCoA")
 
 for (k in names(SLOTS)) {
   t0 <- Sys.time()
   p <- tryCatch(RENDER[[k]](), error = function(e) { warning(conditionMessage(e)); NULL })
-  if (is.null(p)) { msg(sprintf("面板 %s 渲染失败", k)); next }
+  if (is.null(p)) { msg(sprintf("Panel %s rendering failed", k)); next }
   pdf_f <- file.path(OUT_DIR, paste0(OUTNAME[[k]], ".pdf"))
   svg_f <- file.path(OUT_DIR, paste0(OUTNAME[[k]], ".svg"))
   ggsave(svg_f, p, width = SLOTS[[k]]["w"], height = SLOTS[[k]]["h"],
@@ -50,7 +50,7 @@ for (k in names(SLOTS)) {
   if (!conv)
     ggsave(pdf_f, p, width = SLOTS[[k]]["w"], height = SLOTS[[k]]["h"],
            units = "mm", device = grDevices::cairo_pdf)
-  msg(sprintf("  -> %s.pdf  %.2f × %.2f mm  用时 %.1f 秒", OUTNAME[[k]],
+  msg(sprintf("  -> %s.pdf  %.2f x %.2f mm  elapsed %.1f s", OUTNAME[[k]],
               SLOTS[[k]]["w"], SLOTS[[k]]["h"],
               as.numeric(difftime(Sys.time(), t0, units = "secs"))))
 }
@@ -61,4 +61,4 @@ if (file.exists(script) && nzchar(py)) {
   pdfs <- file.path(.this_dir, paste0(unlist(OUTNAME), ".pdf"))
   system2(py, c(script, shQuote(pdfs[file.exists(pdfs)])), stdout = TRUE, stderr = TRUE)
 }
-msg("V11 完成：F 面板（标题/纵轴/断轴/离群点标注）。")
+msg("Done: panel F (title, axis, axis break and outlier annotation).")

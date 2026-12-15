@@ -6,21 +6,21 @@ source(file.path(.this_dir, "Fig4_common_shared.R"))
 suppressPackageStartupMessages(library(ggtext))
 
 # =============================================================================
-# §4  面板 A —— 队列构成
+# Section 4 - Panel A: cohort composition
 # =============================================================================
-# §4  面板 A —— 队列构成
-#   STYLE_A = "legacy"  复刻原图（R 钢蓝在上 / NR 橙红在下、白描边、N= 标签、MEL 缩写）
-#   STYLE_A = "unified" 与 B–G 统一（NR 砖红 / R 墨绿）
+# Section 4 - Panel A: cohort composition
+#   STYLE_A = "legacy" reproduces the original layout (R steel blue, NR orange, white borders, n labels, MEL abbreviation).
+#   STYLE_A = "unified" matches panels B-G (NR brick red, R dark green).
 # =============================================================================
-## 癌种缩写（英文原图用的就是这套）
+## Cancer-type abbreviations used in the original figure.
 DIS_ABBR <- c(Melanoma = "MEL", GC = "GC", UGB = "UGB", GYN = "GYN",
               NEN = "NEN", NSCLC = "NSCLC", HCC = "HCC",
               others = "others")
-## 中文标签（早期中文版 Figure 3A 用的措辞，取自「治疗队列合并汇总表.xlsx」的 `疾病类型` 列）
-DIS_ABBR_ZH <- c(Melanoma = "黑色素瘤", GC = "胃癌",
-                 UGB = "尿路上皮及胆道肿瘤", GYN = "女性生殖系统肿瘤",
-                 NEN = "神经内分泌肿瘤", NSCLC = "非小细胞肺癌",
-                 HCC = "肝细胞癌")
+## Chinese labels used in an early Chinese version of Figure 3A.
+DIS_ABBR_ZH <- c(Melanoma = "Melanoma", GC = "Gastric cancer",
+                 UGB = "Urothelial and biliary cancer", GYN = "Gynaecological cancer",
+                 NEN = "Neuroendocrine tumour", NSCLC = "Non-small cell lung cancer",
+                 HCC = "Hepatocellular carcinoma")
 
 plot_panel_A <- function(md, style = STYLE_A) {
   d <- md %>% filter(!is.na(.R)) %>%
@@ -33,12 +33,12 @@ plot_panel_A <- function(md, style = STYLE_A) {
       out
     })
 
-  ## 顺序：按总样本量降序（原图 MEL→GC→UGB→GYN→NEN→NSCLC→HCC）
+  ## Order by decreasing total sample size (MEL, GC, UGB, GYN, NEN, NSCLC, HCC).
   ord <- d %>% distinct(dis_lab, N) %>% arrange(desc(N)) %>% pull(dis_lab)
   d$dis_lab <- factor(d$dis_lab, levels = ord)
 
   lab <- d %>% distinct(dis_lab, N) %>% arrange(dis_lab)
-  ## 组顺序统一为「先 NR 再 R」（图例与堆叠都按这个顺序）
+  ## Use NR before R in both the legend and stacked bars.
   d$.R <- factor(d$.R, levels = c("NR", "R"))
 
   if (style %in% c("legacy", "legacy_zh")) {
@@ -49,7 +49,7 @@ plot_panel_A <- function(md, style = STYLE_A) {
                linewidth = if (A_SEG_LW > 0) A_SEG_LW else 0) +
       geom_text(aes(label = n), position = position_fill(vjust = 0.5),
                 colour = "grey10", size = tsize(BASE_SIZE)) +
-      ## 用 ggtext 的 markdown 斜体，避免 plotmath 把 "=" 落到 Symbol 字体
+      ## Use ggtext markdown italics to avoid plotmath rendering "=" with the Symbol font.
       geom_richtext(data = lab, aes(x = dis_lab, y = 1.00,
                                     label = sprintf("*n* = %d", N)),
                     inherit.aes = FALSE, vjust = 0, nudge_y = 0.008,
@@ -106,5 +106,5 @@ render_panel_A <- function(md = read_meta(), save = TRUE) {
   invisible(p)
 }
 
-## 直接运行本文件时才出图；被 Fig4_assembly.R source 时只定义函数
+## Render only when this file is run directly; sourcing it only defines functions.
 if (sys.nframe() == 0) render_panel_A()

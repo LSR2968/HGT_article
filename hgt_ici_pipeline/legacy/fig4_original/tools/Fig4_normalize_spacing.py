@@ -1,9 +1,9 @@
-"""把 PDF 中字距被拉伸/挤压的文本串按 Arial 真实度量重排。
+"""Reorder PDF text strings whose spacing was stretched or compressed, using Arial metrics.
 
-svglite 写出的 SVG 带 textLength + lengthAdjust='spacingAndGlyphs'，
-rsvg-convert 会按目标总宽重新分配字距，个别字符串（如含 "11" 的）
-被分偏，导致同图内字距不均。这里逐字符比对 Arial 度量，
-偏差超过阈值就把整串重排为等宽推进。
+svglite writes SVG text with textLength + lengthAdjust='spacingAndGlyphs',
+rsvg-convert redistributes spacing to the target width; some strings (for example those containing "11")
+become uneven. This tool compares glyph-by-glyph Arial metrics and
+repositions the whole string with uniform advances when the deviation exceeds a threshold.
 """
 import fitz, sys, os
 
@@ -11,12 +11,12 @@ ARIAL = "/System/Library/Fonts/Supplemental/Arial.ttf"
 ARIAL_BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
 f_reg = fitz.Font(fontfile=ARIAL)
 f_bold = fitz.Font(fontfile=ARIAL_BOLD)
-TOL = 0.02          # 允许 2% 偏差
+TOL = 0.02          # Allow 2% deviation
 
 
 def expected_adv(font, ch):
     try:
-        return font.glyph_advance(ord(ch))   # 已是 em 单位
+        return font.glyph_advance(ord(ch))   # Already in em units.
     except Exception:
         return None
 
@@ -28,7 +28,7 @@ def scan(page):
             continue
         for l in b["lines"]:
             nx, ny = l.get("dir", (1, 0))
-            # 水平与竖排都要检查（y 轴标题是竖排）
+            # Check both horizontal and vertical text (y-axis titles are vertical).
             for s in l["spans"]:
                 ch = s["chars"]
                 if len(ch) < 2:
@@ -82,10 +82,10 @@ def fix(path):
                              fontname="ArialFix",
                              fontfile=ARIAL_BOLD if t["bold"] else ARIAL,
                              color=rgb, rotate=rot)
-            print(f"    {path.split('/')[-1]:34s} 修: {t['text']!r} 偏差 {t['dev']*100:.1f}%")
+            print(f"    {path.split('/')[-1]:34s} fix: {t['text']!r} deviation {t['dev']*100:.1f}%")
         total += len(bad)
     if total:
-        doc.saveIncr()          # 原文件增量保存，保持文件名不变
+        doc.saveIncr()          # Save incrementally, keeping the same file name.
     doc.close()
     return total
 
@@ -94,4 +94,4 @@ if __name__ == "__main__":
     n = 0
     for p in sys.argv[1:]:
         n += fix(p)
-    print(f"共修正 {n} 处")
+    print(f"Fixed {n} text strings")
