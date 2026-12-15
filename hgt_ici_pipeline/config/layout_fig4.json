@@ -1,0 +1,13 @@
+{
+  "page": {"width_mm": 210, "height_mm": 297},
+  "letter": {"font_size": 9, "offset_mm": 3.5},
+  "panels": [
+    {"letter": "A", "file": "Fig4A_cohorts.pdf",     "slot_mm": [10.0, 10.0, 104.74, 95.15]},
+    {"letter": "B", "file": "Fig4B_pcoa.pdf",        "slot_mm": [104.74, 10.0, 194.29, 95.15]},
+    {"letter": "C", "file": "Fig4C_consistency.pdf", "slot_mm": [10.0, 99.16, 62.20, 197.84]},
+    {"letter": "D", "file": "Fig4D_forest.pdf",      "slot_mm": [62.20, 99.16, 142.10, 197.83]},
+    {"letter": "E", "file": "Fig4E_baseline.pdf",    "slot_mm": [142.10, 99.16, 194.29, 197.84]},
+    {"letter": "F", "file": "Fig4F_dumbbell.pdf",    "slot_mm": [10.0, 201.86, 103.26, 287.00]},
+    {"letter": "G", "file": "Fig4G_trajectory.pdf",  "slot_mm": [103.26, 201.86, 194.29, 287.00]}
+  ]
+}

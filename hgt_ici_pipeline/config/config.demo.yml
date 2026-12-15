@@ -1,0 +1,44 @@
+# Demo configuration: runs on the synthetic data written by
+# scripts/00_make_demo_data.R (examples/demo/).
+project:
+  name: demo
+  outdir: results_demo
+  seed: 1
+
+inputs:
+  metadata: examples/demo/metadata.csv
+  hgt_calls: examples/demo/acc
+  genome_taxonomy: examples/demo/uhgg_genomes.tsv
+  cc_pair_meta: examples/demo/cc_pair_meta.csv
+  longitudinal_delta: examples/demo/longitudinal_delta.csv
+  metaphlan: null
+  longitudinal_pairs: null
+
+columns:
+  metadata: {sample_id: sample_id, project: project_id, disease: disease, response: response}
+  hgt_calls: {sample_id: sample_id, from: from_genus, to: to_genus, count: n_pairs}
+  acc: {from: from_ref, to: to_ref, reads: cross_split_reads}
+  taxonomy: {genome: Genome, lineage: Lineage}
+
+analysis:
+  level: both
+  response_positive: ["R"]
+  response_negative: ["NR"]
+  experimental_group: R
+  min_total_counts: 10
+  min_detection_rate: 0.01
+  min_group_n: 2
+  min_k: 2
+  max_pairs: 400
+  exclude_projects: []
+  tau: REML
+  tau_fallback: DL
+  ci: HK
+  fdr_method: BH
+  loo: true
+  loo_max_p: 0.05
+  abundance_adjust: false
+  min_abundance: 1.0e-6
+
+figures: {width_mm: 79.9, height_mm: 120, dpi: 250, top_n: 20, pcoa_axes: [1, 2], permanova_perms: 199, baseline_pair: P01_to_P02}
+export: {flip_sign_for_table: false}
