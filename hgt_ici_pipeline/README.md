@@ -10,6 +10,21 @@ into numbered, re-runnable steps with a single YAML configuration file.
 
 ---
 
+## Two ways to reproduce the figures
+
+- **Configurable pipeline** (`R/`, `scripts/`, `config/`): a clean re-implementation
+  with validated inputs, QC, meta-analysis, logging and a synthetic demo. It is
+  the recommended starting point for a new dataset.
+- **Original Figure 4 scripts** (`legacy/fig4_original/`): the archived scripts
+  that produced the published V30 assembly. They are kept for exact reproduction
+  and require the original study data layout. See
+  [`legacy/fig4_original/README.md`](legacy/fig4_original/README.md).
+
+The two sets are independent: the generic pipeline is not pixel-identical to
+V30, while the legacy archive preserves the original panel scripts.
+
+---
+
 ## What the pipeline does
 
 | Step | Script | What happens | Main output |
