@@ -13,6 +13,10 @@ fail <- 0
 ok <- function(cond, msg) { cat(if (isTRUE(cond)) "  PASS  " else "  FAIL  ", msg, "\n", sep = "")
   if (!isTRUE(cond)) fail <<- fail + 1 }
 
+# synthetic inputs are generated at test time, never committed
+st_gen <- system2(py, "data/example/make_example.py", stdout = TRUE, stderr = TRUE)
+if (!is.null(attr(st_gen, "status")) && attr(st_gen, "status") != 0) stop("example generation failed")
+
 tmp <- tempfile("fmt_v92_"); dir.create(tmp, recursive = TRUE)
 cfg <- yaml::read_yaml("config/config.yml")
 cfg$paths$out_dir <- file.path(tmp, "out")
