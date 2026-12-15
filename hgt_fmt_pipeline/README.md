@@ -6,13 +6,16 @@ Reproduce **Figure 6 (`Fig6_combined_A4_v92.pdf`)** of the FMT–ICI manuscript 
 data ─▶ validate ─▶ A(v39→v40)  B(v49)  C(v51)  D(v116→v121→v125→v126) ─▶ assemble A4 (v92)
 ```
 
-A synthetic example input set is included so the pipeline runs out of the box; real cohort data are not redistributed.
+Only the example generator is included; synthetic inputs are created locally at run time. Real cohort data, generated figures and results are not redistributed. The four pictogram PNGs used by panel A are embedded as raw bytes in the R script, so no image files are shipped.
 
 ## Quick start
 
-Requirements: R ≥ 4.3 (`readxl`, `png`, `dplyr`, `tidyr`, `ggplot2`, `patchwork`, `scales`, `yaml`) and Python ≥ 3.10 with `PyMuPDF` (`fitz`).
+Requirements: R ≥ 4.3 (`readxl`, `png`, `dplyr`, `tidyr`, `ggplot2`, `patchwork`, `scales`, `yaml`) and Python ≥ 3.10 with `PyMuPDF` (`fitz`). Dependency manifests are in `environment/`.
 
 ```bash
+# 1. create the synthetic inputs locally (not committed)
+python data/example/make_example.py
+# 2. run the pipeline
 Rscript scripts/FMT_run_all.R
 # or with an explicit interpreter for the Python steps
 FMT_PYTHON=/path/to/python Rscript scripts/FMT_run_all.R
@@ -53,8 +56,8 @@ fmt-fig6-v92/
 ├── R/FMT_01_validate.R        # schema checks for the four inputs
 ├── scripts/FMT_run_all.R      # orchestrator (validate → panels → assemble)
 ├── scripts/panels/            # the four panel scripts + widen/label/A4 helpers
-├── assets/icons/              # four pictogram PNGs used by panel A
-├── data/example/              # synthetic inputs + generator (make_example.py)
+├── data/example/make_example.py  # generator; inputs are created locally and git-ignored
+├── environment/               # Python + R dependency manifests
 ├── docs/ASSUMPTIONS.md        # explicit defaults
 ├── docs/OPEN_QUESTIONS.md     # items needing author confirmation
 ├── tests/FMT_test_pipeline.R  # end-to-end + invalid-input test
